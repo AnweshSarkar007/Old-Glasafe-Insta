@@ -1,0 +1,74 @@
+Please answer these remaining discrepancies from QNA.txt. Short answers by number are fine. After these are settled, I’ll reconcile the PRD and return it to you; I will not start the GlaTask implementation/review goal unless you ask.
+
+1. QNA #1, #14, #15 — Is every answer phrased “I recommend” an approved final decision, or are some proposals only? If only some, name the Q numbers to treat as proposals.
+No take all of them as final decision
+
+2. A02/J02 vs QNA #1 — The PRD says manager links should be selected in-app, while QNA says links already exist in the database and you’ll add new ones directly there. Should the final requirement be Admin-only manual DB maintenance (no in-app link editor), or should a Manager/Admin UI still be built? Also, does “all Tech guys are Admin” mean every Tech-designated account gets the GlaTask ADMIN role, or only named accounts? If only named, list them.
+no in-app link editor, every Tech-designated account gets the GlaTask ADMIN role
+
+3. A04 vs QNA #2 — Should QNA’s latest mapping supersede the older Pragna answer (now Subhadeep + Trishita + Abhishek)? Are those links active? What is the confirmed Video Editor account/link/status? The QNA says the database mapping is authoritative, but this review is not querying live data.
+Pragna is for all the three (Subhadeep + Trishita + Abhishek),  yes those links are active , 
+No video editor, remove the video editor
+
+4. B04 vs QNA #3 — If Anshul is unavailable, should Manager self-assignment be blocked or use a named backup reviewer? Does “with/without Anshul permission” mean a Manager can assign without prior permission but Anshul still reviews, or can the Manager self-approve/finish without Anshul?
+self assighned by managers can never be blocked or dependent on Anshul , “with/without Anshul permission” mean a Manager can assign without prior permission , the Manager self-approve/finish without Anshul , Anshul can only view when managers self assign
+
+5. A06/E01/E05 vs B05/QNA #4/#6 — Admin’s queue is only for items assigned to Admin, but Admin can view and cannot decide; B05 says Admin may review by default, while QNA #6 says Tech work is handled by Anshul. Can an Admin ever be the designated reviewer? For Admin-created and Tech work, who is the required reviewer if Admin cannot decide?
+I recommend allowing Admin to approve or request changes only when explicitly designated as the reviewer.
+- Admin-created tasks: The assigning Admin is the default reviewer but may delegate review to an eligible manager.
+- Tech-created tasks: Anshul is the default reviewer.
+- Manager-created tasks: The task-giving manager is the default reviewer.
+- Manager self-assigned tasks: Anshul is the reviewer.
+- Employee self-assigned tasks: Automatically complete upon valid submission without review.
+- Admin self-assigned tasks: Automatically complete upon valid submission to avoid self-approval.
+
+
+6. B05/QNA #6 vs F04/QNA #15 — QNA #6 says whoever transfers a task may change worker/category/reviewer; QNA #15 says only original giver or Admin may reassign, category stays unchanged, and reviewer follows the giver. Which rule wins for Tech and regular tasks? May a transfer change category, and who then selects the reviewer?
+- Reassignment: Only the original task giver or GlaTask Admin can reassign a task to another eligible worker within the same category.
+- Category transfer: Only GlaTask Admin can transfer a task to another category. The replacement worker must belong to the new category.
+- Reviewer: For regular reassignment, retain the original designated reviewer. For a category transfer, Admin selects an eligible manager from the destination category.
+- Tech tasks: Anshul remains the default reviewer unless review responsibility is explicitly delegated.
+- History: Preserve all previous assignments, submissions, comments, recorded working time and original estimates. Require a reason for every reassignment or transfer.
+
+
+7. B02/C04/G02 vs QNA #5/#13/#19 — QNA #5 says an uninvolved linked manager cannot see efficiency; #13/#19 allow completed efficiency to the worker’s team. Exactly who may see completed task-level efficiency: original giver/Admin only, or all members/managers in the worker’s assigned team? Does the worker see their own task’s efficiency? Keep timer/session details separate if needed.
+all members/managers in the worker’s assigned team , Workers can see theer own tasks
+
+8. F06/E06/J03.09 vs QNA #14/#17 — QNA #14 says completed/cancelled work is read-only even for Admin, but #17 recommends Admin may reopen completed work. Is reopening an approved exception? If yes, may Admin set the required new deadline during reopen even though Admin cannot edit a Needs Changes task afterward? Should the old completion remain audit-only and count once in current totals?
+No completed and cancelled jobs are only readable and not changeable for even for the admins, they cant be reopened, they cant be changed only viewed, and if someone wants to reassighn  the Job, they have to make a new task
+
+9. F05/QNA #16 vs QNA #18/#21 — On cancellation, should the original giver always be notified and the reviewer only when a submission is pending, or should worker, giver and designated reviewer always be notified?
+Better would be notifying the current worker, original task giver and designated reviewer on every cancellation, regardless of whether a submission is pending.
+
+
+10. E06/H08 vs QNA #18 — Is disabling Admin review override a final decision? The current PRD permits/compares override behavior, while QNA says keep overrides disabled except possibly an exceptional correction.
+Admin review overrides permanently disabled as the final decision.
+- Only the designated reviewer can approve or request changes.
+- Admin can delegate a pending review to another eligible manager with a mandatory reason.
+- Admin cannot reverse or replace an existing review decision.
+- Exceptional corrections should follow the separate reopening process, with a mandatory reason and complete audit history, if reopening is permitted.
+
+
+11. H06/QNA #24 vs H07/QNA #25 — QNA #24 says refresh/highlight a task arriving while its section is already open; #25 says no real-time sync, no automatic refresh, and remove Socket.IO. Which wins: keep an event-driven refresh for the open section, or require manual refresh for all changes made by other users?
+ H07/QNA #25 takes precedence to minimize database I/O.
+- All changes made by other users become visible only after a manual refresh or reopening the relevant section.
+- Remove Socket.IO, automatic polling and event-driven refreshes completely.
+- Highlight newly received tasks when the user refreshes the section.
+- Clear the corresponding sidebar cue when the user views the updated section, while keeping bell notifications unread until explicitly marked as read.
+- Actions performed by the current user should update immediately after successful saving.
+
+
+12. D05/QNA #11 — What upload rules should the server enforce: allowed file types, maximum file count, per-file/total size, and storage location? QNA confirms nonblank proof and allows text, links, or uploads but explicitly leaves these implementation limits open.
+Keep uploads minimal to reduce storage and server usage.
+- Allowed file types: PDF, DOCX, XLSX, CSV and TXT.
+- Maximum file count: 1 file per submission.
+- Minimum file size: 1 byte, with empty or invalid files rejected.
+- Maximum file size: 2 MB per submission.
+- Storage location: Existing private Supabase bucket gla-task-attachments.
+- Access: Only authorized task participants and GlaTask Admin.
+- Larger files: Submit a Google Drive or other valid HTTPS link instead.
+
+13. J03/QNA #27 — What exact check IDs block rollout? Should I derive and list all security/data-integrity IDs for your approval, or must every decided acceptance ID pass?
+ Every requirement must pass.
+Even a minor issue, such as incorrect sorting or a missing notification highlight, would delay the launch.
+

@@ -28,7 +28,6 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
-const http = require("http");
 const { createClient } = require("@supabase/supabase-js");
 const reportEngine = require("./services/reportEngine");
 const {
@@ -62,18 +61,15 @@ const {
   normalizeUserRole,
   getJwtSecret,
   safeUser,
-  loadEmployeeById
+  loadEmployeeById,
+  loadGlaTaskEmployeeById
 } = require("./services/authCore");
 const influencerCore = require("./services/influencerCore");
-const creatorDocumentStore = require("./services/creatorDocumentStore");
 const glaTaskCore = require("./services/glaTaskCore");
-const {
-  initSocket,
-  emitToUser
-} = require("./services/socket");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const HOST = process.env.HOST || "0.0.0.0";
 const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
 const FOUNDER_BUILD_DIR = path.join(__dirname, "dist", "founder");
 const FOUNDER_BUILD_ENTRY = path.join(FOUNDER_BUILD_DIR, "index.html");
@@ -96,37 +92,29 @@ const supabase = createClient(
 
 const CREATOR_CONTRACT_BUCKET = process.env.CREATOR_CONTRACT_BUCKET || process.env.CHAT_ATTACHMENT_BUCKET || "GlasafeOPS";
 const CREATOR_AD_RIGHTS_BUCKET = process.env.CREATOR_AD_RIGHTS_BUCKET || "creator-ad-rights-invoices";
-const CREATOR_PRIVATE_DOCUMENT_BUCKET = process.env.CREATOR_PRIVATE_DOCUMENT_BUCKET || "creator-private-documents";
 const CREATOR_CONTRACT_KEY_PREFIX = "creator-execution-contracts";
-const CREATOR_WORK_EXECUTION_CONTRACT_KEY_PREFIX = "creator-work-execution-contracts";
 const CREATOR_PAYMENT_INVOICE_KEY_PREFIX = "creator-payment-invoices";
-const CREATOR_PAYABLE_INVOICE_KEY_PREFIX = "creator-payable-invoices";
 const CREATOR_AD_RIGHTS_INVOICE_KEY_PREFIX = "creator-ad-rights-invoices";
 const CREATOR_APPROACH_COMMUNICATION_KEY_PREFIX = "creator-approach-communication";
 const CREATOR_COMMUNICATION_ALLOWED_EXTENSIONS = new Set([
-  ".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf"
+  ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic",
+  ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt"
 ]);
 
 async function uploadCreatorAttachment(bucket, prefix, file, contentType, label) {
+  // Keep the display name in the record, and use a storage-safe suffix for the object key.
+  const suffix = String(file.originalname || "file").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-150);
+  const storagePath = `${prefix}/${crypto.randomUUID()}-${suffix}`;
   try {
-    if (bucket !== creatorDocumentStore.CREATOR_DOCUMENT_BUCKET) {
-      throw new Error("Normalized Creator uploads must use the private document bucket");
-    }
-    const blob = await creatorDocumentStore.ensureCreatorDocumentBlob(supabase, supabase.storage, file.buffer, contentType);
-    return blob.storage_path;
+    const { error } = await supabase.storage.from(bucket).upload(storagePath, file.buffer, {
+      contentType, upsert: false
+    });
+    if (error) throw error;
   } catch (error) {
     console.error("[creators] Attachment upload failed", { prefix, code: error?.code, status: error?.statusCode });
     throw new influencerCore.CreatorError(`Could not upload the ${label}. Please try saving again.`, 502);
   }
-}
-
-async function removeCreatorAttachmentIfUnshared(bucket, objectPath) {
-  // Content-addressed objects can belong to several distinct work/invoice
-  // associations. Keep the shared blob when any association is removed; a
-  // background garbage collector can remove unreferenced hashes after a full
-  // registry/reference reconciliation.
-  if (String(objectPath || "").startsWith("content-addressed/")) return { error: null, preservedSharedContent: true };
-  return supabase.storage.from(bucket).remove([objectPath]);
+  return storagePath;
 }
 
 const creatorExecutionUpload = multer({
@@ -141,33 +129,12 @@ const creatorExecutionUpload = multer({
     callback(null, true);
   }
 });
-const creatorExecutionContractsUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 20 * 1024 * 1024, files: 50, fields: 20, parts: 70, fieldSize: 256 * 1024 },
-  fileFilter: (_req, file, callback) => {
-    const extension = path.extname(file.originalname || "").toLowerCase();
-    if (![".jpg", ".jpeg", ".png", ".pdf", ".docx"].includes(extension)) {
-      return callback(new Error("Contract files must be JPG, PNG, PDF or DOCX"));
-    }
-    callback(null, true);
-  }
-});
 const creatorPaymentUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024, files: 51, fields: 20, parts: 71, fieldSize: 256 * 1024 },
   fileFilter: (_req, file, callback) => {
     if (!/^(?:invoice|ad_rights_invoice_[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(file.fieldname)) {
       return callback(new Error("Unexpected Payment file field"));
-    }
-    callback(null, true);
-  }
-});
-const creatorPayableInvoiceUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 20 * 1024 * 1024, files: 50 },
-  fileFilter: (_req, file, callback) => {
-    if (![".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf"].includes(path.extname(file.originalname || "").toLowerCase())) {
-      return callback(new Error("Invoice files must be JPG, PNG, GIF, WebP or PDF"));
     }
     callback(null, true);
   }
@@ -339,7 +306,7 @@ app.get("/api/creator-team-members", requireAuth, requireInstagramCreatorViewAcc
 
 function creatorApiError(res, error, fallback = "Could not save or load creators. Please try again.") {
   if (error instanceof influencerCore.CreatorError) {
-    return res.status(error.status).json({ success: false, error: error.message, ...(error.code ? { code: error.code } : {}) });
+    return res.status(error.status).json({ success: false, error: error.message });
   }
   console.error("[creators] Unexpected error", {
     name: error?.name,
@@ -363,19 +330,7 @@ function requireCreatorWriteOrigin(req, res, next) {
       origin.protocol === (localHost ? "http:" : "https:");
     const configuredFrontend = FRONTEND_URL && origin.origin === new URL(FRONTEND_URL).origin;
     const devFrontend = process.env.NODE_ENV !== "production" && DEV_FRONTEND_ORIGINS.has(origin.origin);
-    if (sameOrigin || configuredFrontend || devFrontend) {
-      // This established alias writes its metric to creator_profiles after an
-      // exact legacy-work mapping; it does not mutate either backup table.
-      const normalizedMetricsRoute = /^\/api\/influencers\/[^/]+\/metrics$/.test(req.path);
-      if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) &&
-          /^\/api\/influencers(?:\/|$)/.test(req.path) && !normalizedMetricsRoute) {
-        return res.status(410).json({
-          success: false,
-          error: "Creator records are now read-only here. Open Work List and use the normalized Creator or Work actions."
-        });
-      }
-      return next();
-    }
+    if (sameOrigin || configuredFrontend || devFrontend) return next();
   } catch { /* A missing or malformed origin is never trusted for a write. */ }
   return res.status(403).json({ success: false, error: "Creator save origin not allowed" });
 }
@@ -414,9 +369,9 @@ const requireInstagramCreatorNegotiationAccess = requireInstagramCreatorStageAcc
 const requireInstagramCreatorExecutionAccess = requireInstagramCreatorStageAccess("instagramCreatorExecutionAccess", "Execution");
 const requireInstagramCreatorPaymentAccess = requireInstagramCreatorStageAccess("instagramCreatorPaymentAccess", "Payment");
 
-// Split creator directory and work-record API. SQL rollout remains separately
-// controlled; each legacy mutation route reaches the retirement gate after its
-// normal authentication and role checks, before body parsing or storage writes.
+// Split creator directory and work-record API. SQL rollout is additive and
+// remains a manual Supabase operation; legacy /api/influencers routes are kept
+// during the UI/data migration.
 app.get("/api/creator-profiles", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     res.json({ success: true, ...(await influencerCore.listCreatorProfiles(supabase, req.query)) });
@@ -425,233 +380,13 @@ app.get("/api/creator-profiles", requireAuth, requireInstagramCreatorViewAccess,
 
 app.get("/api/creator-works", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
-    res.json({ success: true, ...(await influencerCore.listCreatorWorkDirectory(supabase, req.query, req.user?.id)) });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works/:id/updates/read", requireAuth, requireInstagramCreatorViewAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try { res.json({ success: true, data: await influencerCore.markCreatorWorkUpdatesSeen(supabase, req.params.id, req.user?.id, req.body?.notification_ids) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-approval-requests/pending-count", requireAuth, requireAdminFounderDashboardAccess, async (_req, res) => {
-  try { res.json({ success: true, count: await influencerCore.countCreatorPendingApprovals(supabase) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-works/:id/followups", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try { res.json({ success: true, ...(await influencerCore.listCreatorWorkFollowups(supabase, req.params.id)) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works/:id/followups", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try { res.status(201).json({ success: true, data: await influencerCore.createCreatorWorkFollowup(supabase, req.params.id, req.body, req.user?.id) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.patch("/api/creator-works/:id/followups/:followupId", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try { res.json({ success: true, data: await influencerCore.transitionCreatorWorkFollowup(supabase, req.params.id, req.params.followupId, req.body, req.user?.id) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.delete("/api/creator-works/:id/followups/:followupId", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try { res.json({ success: true, data: await influencerCore.transitionCreatorWorkFollowup(supabase, req.params.id, req.params.followupId, { action: "remove" }, req.user?.id) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-works/:id/offers", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try {
-    const [offers, pendingWorkApproval] = await Promise.all([
-      influencerCore.listCreatorOffers(supabase, req.params.id),
-      influencerCore.getCreatorWorkPendingPriceApproval(supabase, req.params.id)
-    ]);
-    res.json({ success: true, data: offers, pending_work_approval: pendingWorkApproval });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works/:id/offers", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.submitCreatorOffer(supabase, req.params.id, req.body, req.user?.id);
-    res.status(201).json({ success: true, data });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-works/:id/payables", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try { res.json({ success: true, ...(await influencerCore.listCreatorPayables(supabase, req.params.id)) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-works/:id/payment-summary", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try { res.json({ success: true, ...(await influencerCore.getCreatorWorkPaymentSummary(supabase, req.params.id)) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works/:id/payables", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.createCreatorPayable(supabase, req.params.id, req.body, req.user?.id);
-    res.status(201).json({ success: true, data });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works/:id/accepted-deal-reconciliations", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, (req, res) => {
-  res.status(410).json({ success: false, error: "Incomplete legacy accepted-deal records are historical only and cannot be reconciled or made payable." });
-});
-
-app.get("/api/creator-works/:id/accepted-deal-reconciliations/:reconciliationId/evidence", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try {
-    const file = await influencerCore.getCreatorAcceptedDealReconciliationFilePath(supabase, req.params.id, req.params.reconciliationId);
-    const { data, error } = await supabase.storage.from(file.evidence_storage_bucket).createSignedUrl(file.evidence_storage_path, 300, { download: file.evidence_file_name });
-    if (error || !data?.signedUrl) throw error || new Error("Could not create reconciliation evidence link");
-    res.json({ success: true, data: { url: data.signedUrl } });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-works/:id/rights-purchases", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try { res.json({ success: true, ...(await influencerCore.listCreatorRightsPurchases(supabase, req.params.id)) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works/:id/rights-purchases", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.createCreatorRightsPurchase(supabase, req.params.id, req.body, req.user?.id);
-    res.status(201).json({ success: true, data });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-rights-purchases/:id/invoices", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, (req, res) => {
-  creatorPayableInvoiceUpload.array("invoices", 50)(req, res, async uploadError => {
-    if (uploadError) return res.status(400).json({ success: false, error: uploadError.code === "LIMIT_FILE_SIZE" ? "Each invoice file must be 20 MB or smaller" : uploadError.message || "Invoice upload failed" });
-    const uploadedPaths = [];
-    try {
-      if (!req.files?.length) throw new influencerCore.CreatorError("Select at least one invoice file");
-      const files = [];
-      for (const file of req.files) {
-        const contentType = creatorImageOrPdfContentType(file, "AD Rights invoice");
-        const storagePath = await uploadCreatorAttachment(CREATOR_PRIVATE_DOCUMENT_BUCKET, CREATOR_AD_RIGHTS_INVOICE_KEY_PREFIX, file, contentType, "AD Rights invoice");
-        uploadedPaths.push(storagePath);
-        files.push({ storage_bucket: CREATOR_PRIVATE_DOCUMENT_BUCKET, storage_path: storagePath, file_name: file.originalname, content_type: contentType, file_size_bytes: file.size });
-      }
-      const data = await influencerCore.addCreatorRightsPurchaseInvoiceFiles(supabase, req.params.id, files, req.user?.id);
-      res.status(201).json({ success: true, data });
-    } catch (error) {
-      for (const uploadedPath of uploadedPaths) await removeCreatorAttachmentIfUnshared(CREATOR_PRIVATE_DOCUMENT_BUCKET, uploadedPath).catch(() => {});
-      creatorApiError(res, error);
-    }
-  });
-});
-
-app.post("/api/creator-rights-purchases/:id/submit", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try { res.json({ success: true, data: await influencerCore.submitCreatorRightsPurchase(supabase, req.params.id, req.user?.id) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-rights-purchases/:id/invoices/:fileId", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try {
-    const file = await influencerCore.getCreatorRightsPurchaseInvoicePath(supabase, req.params.id, req.params.fileId);
-    const { data, error } = await supabase.storage.from(file.storage_bucket).createSignedUrl(file.storage_path, 300, { download: file.file_name || true });
-    if (error || !data?.signedUrl) throw error || new Error("Could not create invoice link");
-    res.json({ success: true, data: { url: data.signedUrl, file_name: file.file_name } });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.delete("/api/creator-rights-purchases/:id/invoices/:fileId", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const file = await influencerCore.deleteCreatorRightsPurchaseInvoice(supabase, req.params.id, req.params.fileId, req.user?.id, req.body?.reason);
-    const { error: storageError, preservedSharedContent } = await removeCreatorAttachmentIfUnshared(file.storage_bucket, file.storage_path);
-    res.json({ success: true, data: { ...file, storage_deleted: !storageError && !preservedSharedContent } });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-payables/:id/invoices", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    await influencerCore.assertCreatorPayableInvoiceDraft(supabase, req.params.id);
-  } catch (error) { return creatorApiError(res, error); }
-  creatorPayableInvoiceUpload.array("invoices", 50)(req, res, async uploadError => {
-    if (uploadError) return res.status(400).json({ success: false, error: uploadError.code === "LIMIT_FILE_SIZE"
-      ? "Each invoice file must be 20 MB or smaller"
-      : uploadError.code === "LIMIT_FILE_COUNT" ? "Upload up to 50 invoice files" : uploadError.message || "Invoice upload failed" });
-    const uploadedPaths = [];
-    try {
-      if (!req.files?.length) throw new influencerCore.CreatorError("Select at least one invoice file");
-      const files = [];
-      for (const file of req.files) {
-        const contentType = creatorImageOrPdfContentType(file, "Invoice");
-        const storagePath = await uploadCreatorAttachment(CREATOR_PRIVATE_DOCUMENT_BUCKET, CREATOR_PAYABLE_INVOICE_KEY_PREFIX,
-          file, contentType, "payment invoice");
-        uploadedPaths.push(storagePath);
-        files.push({ storage_bucket: CREATOR_PRIVATE_DOCUMENT_BUCKET, storage_path: storagePath,
-          file_name: file.originalname, content_type: contentType, file_size_bytes: file.size });
-      }
-      const data = await influencerCore.addCreatorPayableInvoiceFiles(supabase, req.params.id, files, req.user?.id);
-      res.status(201).json({ success: true, data });
-    } catch (error) {
-      for (const uploadedPath of uploadedPaths) await removeCreatorAttachmentIfUnshared(CREATOR_PRIVATE_DOCUMENT_BUCKET, uploadedPath).catch(() => {});
-      creatorApiError(res, error);
-    }
-  });
-});
-
-app.post("/api/creator-payables/:id/submit", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try { res.json({ success: true, data: await influencerCore.submitCreatorPayable(supabase, req.params.id, req.user?.id) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.delete("/api/creator-payables/:id", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try { res.json({ success: true, data: await influencerCore.discardCreatorPayable(supabase, req.params.id, req.user?.id) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.patch("/api/creator-approval-requests/:id/payment-decision", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try { res.json({ success: true, data: await influencerCore.decideCreatorPayable(supabase, req.params.id, req.body, req.user?.id) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-payables/:id/paid", requireAuth, requireCreatorPaymentSettlementAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try { res.json({ success: true, data: await influencerCore.markCreatorPayablePaid(supabase, req.params.id, req.body, req.user?.id) }); }
-  catch (error) { creatorApiError(res, error); }
-});
-
-app.delete("/api/creator-payables/:id/invoices/:fileId", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const file = await influencerCore.deleteCreatorPayableInvoice(supabase, req.params.id, req.params.fileId, req.user?.id, req.body?.reason);
-    const { error: storageError, preservedSharedContent } = await removeCreatorAttachmentIfUnshared(file.storage_bucket, file.storage_path);
-    res.json({ success: true, data: { ...file, storage_deleted: !storageError && !preservedSharedContent } });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-payables/:id/invoices/:fileId", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try {
-    const file = await influencerCore.getCreatorPayableInvoicePath(supabase, req.params.id, req.params.fileId);
-    const { data, error } = await supabase.storage.from(file.storage_bucket)
-      .createSignedUrl(file.storage_path, 300, { download: file.file_name || true });
-    if (error || !data?.signedUrl) throw error || new Error("Could not create invoice link");
-    res.json({ success: true, data: { url: data.signedUrl, file_name: file.file_name } });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const work = await influencerCore.createCreatorBrief(supabase, req.body?.work || req.body, req.user?.id);
-    res.status(201).json({ success: true, data: work });
+    res.json({ success: true, ...(await influencerCore.listCreatorWorkDirectory(supabase, req.query)) });
   } catch (error) { creatorApiError(res, error); }
 });
 
 app.get("/api/creator-works/founder-decisions", requireAuth, requireAdminFounderDashboardAccess, async (req, res) => {
   try {
     res.json({ success: true, data: await influencerCore.listCreatorFounderDecisionQueue(supabase) });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-approval-requests", requireAuth, requireAdminFounderDashboardAccess, async (req, res) => {
-  try {
-    res.json({ success: true, ...(await influencerCore.listCreatorApprovalRequests(supabase, req.query)) });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.patch("/api/creator-approval-requests/:id/decision", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.decideCreatorApprovalRequest(supabase, req.params.id, req.body, req.user?.id);
-    res.json({ success: true, data });
   } catch (error) { creatorApiError(res, error); }
 });
 
@@ -662,7 +397,7 @@ app.patch("/api/creator-works/:id/founder-decision", requireAuth, requireAdminFo
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.patch("/api/creator-works/:id/team-response", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.patch("/api/creator-works/:id/team-response", requireAuth, requireInstagramCreatorNegotiationAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const data = await influencerCore.respondToCreatorWorkOffer(supabase, req.params.id, req.body, req.user?.id);
     res.json({ success: true, data });
@@ -676,31 +411,10 @@ app.patch("/api/creator-works/:id/assignment", requireAuth, requireInstagramCrea
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.post("/api/creator-works/:id/hold", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.transitionCreatorWorkHold(supabase, req.params.id, req.body?.action, req.user?.id);
-    res.json({ success: true, data });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.patch("/api/creator-works/:id/creator", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const work = await influencerCore.assignCreatorToWork(supabase, req.params.id, req.body, req.user?.id);
-    res.json({ success: true, data: work });
-  } catch (error) { creatorApiError(res, error); }
-});
-
 app.get("/api/creator-works/:id/history", requireAuth, requireInstagramCreatorViewOrFounderAccess, async (req, res) => {
   try {
     const history = await influencerCore.getCreatorWorkHistory(supabase, req.params.id);
     res.json({ success: true, data: history });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-works/:id/audit", requireAuth, requireInstagramCreatorViewOrFounderAccess, async (req, res) => {
-  try {
-    const audit = await influencerCore.getCreatorWorkAudit(supabase, req.params.id);
-    res.json({ success: true, data: audit });
   } catch (error) { creatorApiError(res, error); }
 });
 
@@ -713,7 +427,7 @@ app.get("/api/creator-works/:id", requireAuth, requireInstagramCreatorViewOrFoun
 
 app.post("/api/creator-profiles", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
-    const profile = await influencerCore.createCreatorProfile(supabase, req.body?.profile || req.body, req.user?.id);
+    const profile = await influencerCore.createCreatorProfile(supabase, req.body?.profile || req.body);
     res.status(201).json({ success: true, data: profile });
   } catch (error) { creatorApiError(res, error); }
 });
@@ -725,52 +439,10 @@ app.patch("/api/creator-profiles/:id", requireAuth, requireInstagramCreatorEditA
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.patch("/api/creator-profiles/:id/relationship-status", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const profile = await influencerCore.updateCreatorProfileRelationshipStatus(supabase, req.params.id, req.body?.relationship_status);
-    res.json({ success: true, data: profile });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-profiles/:id/merge", requireAuth, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const result = await influencerCore.mergeCreatorProfiles(supabase, req.params.id, req.body?.target_creator_profile_id, req.user?.id);
-    res.json({ success: true, data: result });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-profiles/by-legacy-influencer/:legacyInfluencerId", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try {
-    const id = await influencerCore.resolveCreatorProfileIdForLegacyInfluencer(supabase, req.params.legacyInfluencerId);
-    res.json({ success: true, data: { id } });
-  } catch (error) { creatorApiError(res, error); }
-});
-
 app.get("/api/creator-profiles/:id", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const profile = await influencerCore.getCreatorProfile(supabase, req.params.id);
     res.json({ success: true, data: profile });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-profiles/:id/accounts", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try {
-    const data = await influencerCore.listCreatorAccounts(supabase, req.params.id);
-    res.json({ success: true, data });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-profiles/:id/accounts", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.addCreatorAccount(supabase, req.params.id, req.body);
-    res.status(201).json({ success: true, data });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.patch("/api/creator-profiles/:id/accounts/:accountId/primary", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.setCreatorPrimaryAccount(supabase, req.params.id, req.params.accountId);
-    res.json({ success: true, data });
   } catch (error) { creatorApiError(res, error); }
 });
 
@@ -788,11 +460,17 @@ app.get("/api/creator-profiles/:id/followups", requireAuth, requireInstagramCrea
 });
 
 app.post("/api/creator-profiles/:id/followups", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({ success: false, error: "Follow-ups belong to a work. Add a remark or scheduled follow-up from Work Details." });
+  try {
+    const data = await influencerCore.addCreatorProfileFollowup(supabase, req.params.id, req.body);
+    res.status(201).json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.delete("/api/creator-profiles/:id/followups/:followupId", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({ success: false, error: "Historical follow-ups are read-only. Remove a work follow-up from its Work Details history." });
+  try {
+    const data = await influencerCore.deleteCreatorProfileFollowup(supabase, req.params.id, req.params.followupId);
+    res.json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.post("/api/creator-profiles/:id/works", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
@@ -817,7 +495,11 @@ app.get("/api/influencers/products", requireAuth, requireInstagramCreatorViewAcc
 });
 
 app.get("/api/influencers/followup-summaries", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  res.status(410).json({ success: false, error: "Profile follow-up summaries are retired. Open Creator List or Work Details for history." });
+  try {
+    const ids = typeof req.query.ids === "string" ? req.query.ids.split(",").filter(Boolean) : [];
+    const data = await influencerCore.listLatestFollowupSummaries(supabase, ids);
+    res.json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.get("/api/influencers/metrics", requireAuth, requireAdminFounderDashboardAccess, async (req, res) => {
@@ -842,19 +524,38 @@ app.get("/api/influencers/accepted-details/availability", requireAuth, requireIn
 });
 
 app.get("/api/influencers/quotation-status/availability", requireAuth, requireAdminFounderDashboardAccess, async (req, res) => {
-  res.status(410).json({ success: false, error: "Quotation decisions now belong to a work. Open the Work List." });
+  try {
+    const ready = await influencerCore.quotationStatusAvailable(supabase);
+    res.json({ success: true, ready });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.get("/api/influencers/founder-price/availability", requireAuth, requireAdminFounderDashboardAccess, async (req, res) => {
-  res.status(410).json({ success: false, error: "Founder negotiations now belong to a work. Open the Work List and review the work's offer history." });
+  try {
+    const ready = await influencerCore.founderPriceAvailable(supabase);
+    res.json({ success: true, ready });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.get("/api/influencers/team-negotiations/availability", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  res.status(410).json({ success: false, error: "Creator negotiations now belong to a work. Open the Work List to review offer history." });
+  try {
+    const ready = await influencerCore.teamNegotiationAvailable(supabase);
+    res.json({ success: true, ready });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.get("/api/influencers/team-negotiations", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  res.status(410).json({ success: false, error: "Creator negotiations now belong to a work. Open the Work List to review offer history." });
+  try {
+    const data = await influencerCore.listTeamNegotiations(supabase);
+    res.json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.get("/api/influencers/founder-approval-count", requireAuth, requireAdminFounderDashboardAccess, async (req, res) => {
+  try {
+    const count = await influencerCore.getFounderApprovalCount(supabase);
+    res.json({ success: true, data: { count } });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.get("/api/influencers/ad-rights-approvals", requireAuth, requireAdminFounderDashboardAccess, async (req, res) => {
@@ -879,24 +580,19 @@ app.patch("/api/influencers/:id/ad-rights", requireAuth, requireInstagramCreator
     const outcome = { cleanupSafe: true };
     try {
       const fileFields = new Set();
-      const invoiceEntryIds = [];
       for (const file of req.files || []) {
         const field = file.fieldname.toLowerCase();
         if (field === "invoice" || !field.startsWith("ad_rights_invoice_") || fileFields.has(field)) {
           throw new influencerCore.CreatorError("Unexpected or duplicate AD Rights invoice field");
         }
         fileFields.add(field);
-        invoiceEntryIds.push(field.slice("ad_rights_invoice_".length));
       }
       if ((req.files || []).length && req.body.ad_rights_invoice_version !== "1") {
         throw new influencerCore.CreatorError("AD Rights invoice version 1 is required");
       }
-      await influencerCore.assertLegacyAdRightsInvoiceUploadsAllowedForCreator(
-        supabase, req.params.id, invoiceEntryIds, req.user?.id, req.body
-      );
       for (const file of req.files || []) {
         const entryId = file.fieldname.slice("ad_rights_invoice_".length).toLowerCase();
-        const contentType = creatorImageOrPdfContentType(file, "AD Rights invoice");
+        const contentType = paymentFileContentType(file.buffer);
         const storagePath = await uploadCreatorAttachment(
           CREATOR_AD_RIGHTS_BUCKET, CREATOR_AD_RIGHTS_INVOICE_KEY_PREFIX, file, contentType, "AD Rights invoice"
         );
@@ -907,7 +603,7 @@ app.patch("/api/influencers/:id/ad-rights", requireAuth, requireInstagramCreator
         ad_rights_invoice_version: req.body.ad_rights_invoice_version,
         ad_rights_baseline: req.body.ad_rights_baseline,
         ad_rights_entries: req.body.ad_rights_entries
-      }, uploads, outcome, req.user?.id);
+      }, uploads, outcome);
       res.json({ success: true, data: saved });
     } catch (error) {
       if (outcome.cleanupSafe && uploadedPaths.length) {
@@ -923,16 +619,11 @@ app.patch("/api/influencers/:id/ad-rights-approvals/:entryId", requireAuth, requ
   catch (error) { creatorApiError(res, error); }
 });
 
-app.delete("/api/influencers/:id/ad-rights-invoices/:entryId", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const deleted = await influencerCore.deleteCreatorAdRightsInvoice(supabase, req.params.id, req.params.entryId, req.user?.id, req.user?.userRole);
-    const { error } = await supabase.storage.from(deleted.storage_bucket).remove([deleted.storage_path]);
-    res.json({ success: true, data: { deleted_at: deleted.deleted_at, deleted_by: deleted.deleted_by, storage_deleted: !error } });
-  } catch (error) { creatorApiError(res, error); }
-});
-
 app.patch("/api/influencers/:id/followups/:followupId/team-response", requireAuth, requireInstagramCreatorNegotiationAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({ success: false, error: "Creator offer responses now belong to a work. Open the Work List and respond from Work Details." });
+  try {
+    const updated = await influencerCore.respondToFounderOffer(supabase, req.params.id, req.params.followupId, req.body);
+    res.json({ success: true, data: updated });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.get("/api/influencers/lookup", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
@@ -957,196 +648,63 @@ app.get("/api/influencers/:id", requireAuth, requireInstagramCreatorViewAccess, 
 });
 
 app.post("/api/influencers", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({ success: false, error: "Create a creator profile, then add its work from Creator List." });
+  try {
+    const created = await influencerCore.createCreator(supabase, req.body);
+    res.status(201).json({ success: true, data: created });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.patch("/api/influencers/:id", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({ success: false, error: "This compatibility endpoint no longer edits Creator records. Use the normalized Creator profile editor." });
-});
-
-app.get("/api/creator-works/:id/approach", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
-    res.json({ success: true, data: await influencerCore.getCreatorWorkApproach(supabase, req.params.id) });
+    const updated = await influencerCore.updateCreator(supabase, req.params.id, req.body);
+    res.json({ success: true, data: updated });
   } catch (error) { creatorApiError(res, error); }
 });
 
-function creatorExecutionContractContentType(file) {
-  const name = String(file.originalname || "");
-  const extension = path.extname(name).toLowerCase();
-  const bytes = file.buffer || Buffer.alloc(0);
-  if (extension === ".pdf" && bytes.subarray(0, 5).toString() === "%PDF-") return "application/pdf";
-  if (extension === ".png" && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return "image/png";
-  if ([".jpg", ".jpeg"].includes(extension) && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
-  if (extension === ".docx" && bytes.subarray(0, 4).toString() === "PK\u0003\u0004") return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-  throw new influencerCore.CreatorError("Contract file contents must match a JPG, PNG, PDF or DOCX file", 415);
-}
+app.patch("/api/influencers/:id/approach", requireAuth, requireInstagramCreatorApproachAccess, requireCreatorWriteOrigin, (req, res) => {
+  creatorApproachCommunicationUpload.array("communication_files", 50)(req, res, async uploadError => {
+    if (uploadError) {
+      return res.status(400).json({
+        success: false,
+        error: uploadError.code === "LIMIT_FILE_SIZE"
+          ? "Each communication file must be 20 MB or smaller"
+          : uploadError.code === "LIMIT_FILE_COUNT"
+            ? "You can upload up to 50 communication files"
+            : uploadError.message || "Communication file upload failed"
+      });
+    }
 
-function creatorImageOrPdfContentType(file, label) {
-  const extension = path.extname(file.originalname || "").toLowerCase();
-  const bytes = file.buffer || Buffer.alloc(0);
-  if (extension === ".pdf" && bytes.subarray(0, 5).toString() === "%PDF-") return "application/pdf";
-  if (extension === ".png" && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return "image/png";
-  if ([".jpg", ".jpeg"].includes(extension) && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
-  if (extension === ".gif" && /^GIF8[79]a$/.test(bytes.subarray(0, 6).toString())) return "image/gif";
-  if (extension === ".webp" && bytes.subarray(0, 4).toString() === "RIFF" && bytes.subarray(8, 12).toString() === "WEBP") return "image/webp";
-  throw new influencerCore.CreatorError(`${label} contents must match a JPG, PNG, GIF, WebP or PDF file`, 415);
-}
-
-app.get("/api/creator-works/:id/execution", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try {
-    res.json({ success: true, data: await influencerCore.getCreatorWorkExecution(supabase, req.params.id) });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.put("/api/creator-works/:id/execution-draft", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.saveCreatorWorkExecutionDraft(supabase, req.params.id, req.body, req.user?.id);
-    res.json({ success: true, data });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works/:id/execution-contracts", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, (req, res) => {
-  creatorExecutionContractsUpload.array("contracts", 50)(req, res, async uploadError => {
-    if (uploadError) return res.status(400).json({ success: false, error: uploadError.code === "LIMIT_FILE_SIZE"
-      ? "Each contract file must be 20 MB or smaller"
-      : uploadError.code === "LIMIT_FILE_COUNT" ? "You can upload up to 50 contract files"
-        : uploadError.message || "Contract upload failed" });
-    const paths = [];
+    const uploadedPaths = [];
+    const outcome = { cleanupSafe: true };
     try {
-      if (!Array.isArray(req.files) || req.files.length < 1) throw new influencerCore.CreatorError("Select at least one contract file");
-      const uploaded = [];
+      if (!(req.files || []).length) {
+        return res.status(400).json({ success: false, error: "Upload at least one communication screenshot or supporting file before saving." });
+      }
+      let quote = req.body.quote;
+      if (typeof quote === "string") {
+        try { quote = JSON.parse(quote); } catch { return res.status(400).json({ success: false, error: "First quote must be valid JSON" }); }
+      }
+      const communicationFiles = [];
       for (const file of req.files) {
-        const contentType = creatorExecutionContractContentType(file);
-        const storagePath = await uploadCreatorAttachment(
-          CREATOR_PRIVATE_DOCUMENT_BUCKET, CREATOR_WORK_EXECUTION_CONTRACT_KEY_PREFIX, file, contentType, "Execution contract"
+        const contentType = file.mimetype || "application/octet-stream";
+        const pathKey = await uploadCreatorAttachment(
+          CREATOR_CONTRACT_BUCKET, CREATOR_APPROACH_COMMUNICATION_KEY_PREFIX, file, contentType, "Approach communication file"
         );
-        paths.push(storagePath);
-        uploaded.push({ storage_bucket: CREATOR_PRIVATE_DOCUMENT_BUCKET, file_name: file.originalname, storage_path: storagePath, content_type: contentType, file_size_bytes: file.size });
+        uploadedPaths.push(pathKey);
+        communicationFiles.push({ id: crypto.randomUUID(), path: pathKey, file_name: file.originalname, content_type: contentType, size: file.size });
       }
-      const data = await influencerCore.addCreatorWorkExecutionContractFiles(supabase, req.params.id, uploaded, req.user?.id);
-      res.status(201).json({ success: true, data });
+
+      const approachPayload = {
+        ...req.body,
+        quote
+      };
+      approachPayload.communication_files = communicationFiles;
+      const updated = await influencerCore.updateCreatorApproach(supabase, req.params.id, approachPayload, outcome);
+      res.json({ success: true, data: updated });
     } catch (error) {
-      if (paths.length) {
-        const attached = await supabase.from("creator_work_execution_contract_files").select("storage_path").in("storage_path", paths);
-        if (!attached.error) {
-          const retained = new Set((attached.data || []).map(row => row.storage_path));
-          const orphaned = paths.filter(pathKey => !retained.has(pathKey));
-          for (const orphan of orphaned) await removeCreatorAttachmentIfUnshared(CREATOR_PRIVATE_DOCUMENT_BUCKET, orphan).catch(() => {});
-        }
-      }
-      creatorApiError(res, error, "Could not attach contract files. Reload Execution before retrying.");
+      if (outcome.cleanupSafe && uploadedPaths.length) await supabase.storage.from(CREATOR_CONTRACT_BUCKET).remove(uploadedPaths).catch(() => {});
+      creatorApiError(res, error, "Could not confirm the Approach save. Check this work before trying again.");
     }
-  });
-});
-
-app.get("/api/creator-works/:id/execution-contracts/:fileId", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try {
-    const file = await influencerCore.getCreatorWorkExecutionContractPath(supabase, req.params.id, req.params.fileId);
-    const { data, error } = await supabase.storage.from(file.storage_bucket || CREATOR_CONTRACT_BUCKET).createSignedUrl(file.storage_path, 300);
-    if (error || !data?.signedUrl) throw error || new Error("Could not create contract file link");
-    res.json({ success: true, data: { url: data.signedUrl } });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works/:id/execution/confirm", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.confirmCreatorWorkExecution(supabase, req.params.id, req.body, req.user?.id);
-    res.json({ success: true, data });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-works/:id/content", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try {
-    res.json({ success: true, data: await influencerCore.getCreatorWorkContent(supabase, req.params.id) });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works/:id/content-units/:unitId/events", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.recordCreatorContentUnitEvent(supabase, req.params.id, req.params.unitId, req.body, req.user?.id);
-    res.status(201).json({ success: true, data });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.post("/api/creator-works/:id/content-units/:unitId/publications", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  try {
-    const data = await influencerCore.addCreatorContentPublication(supabase, req.params.id, req.params.unitId, req.body, req.user?.id);
-    res.status(201).json({ success: true, data });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-app.get("/api/creator-works/:id/approach-communication/:fileId", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  try {
-    const file = await influencerCore.getCreatorWorkApproachCommunicationFilePath(supabase, req.params.id, req.params.fileId);
-    const { data, error } = await supabase.storage.from(file.storage_bucket || CREATOR_CONTRACT_BUCKET).createSignedUrl(file.path, 300);
-    if (error || !data?.signedUrl) throw error || new Error("Could not create communication file link");
-    res.json({ success: true, data: { url: data.signedUrl } });
-  } catch (error) { creatorApiError(res, error); }
-});
-
-async function handleCreatorWorkApproachSave(req, res, submit) {
-  const uploadedPaths = [];
-  const outcome = { persisted: false };
-  let saveStarted = false;
-  try {
-    let quote = req.body.quote;
-    if (typeof quote === "string") {
-      try { quote = JSON.parse(quote); } catch { throw new influencerCore.CreatorError("First quote must be valid JSON"); }
-    }
-    let retainCommunicationFileIds = req.body.retain_communication_file_ids;
-    if (typeof retainCommunicationFileIds === "string") {
-      try { retainCommunicationFileIds = JSON.parse(retainCommunicationFileIds); }
-      catch { throw new influencerCore.CreatorError("Communication file IDs must be valid JSON"); }
-    }
-    const communicationFiles = [];
-    for (const file of req.files || []) {
-      const contentType = creatorImageOrPdfContentType(file, "Approach evidence");
-      const pathKey = await uploadCreatorAttachment(
-        CREATOR_PRIVATE_DOCUMENT_BUCKET, CREATOR_APPROACH_COMMUNICATION_KEY_PREFIX, file, contentType, "Approach communication file"
-      );
-      uploadedPaths.push(pathKey);
-      communicationFiles.push({ id: crypto.randomUUID(), path: pathKey, storage_bucket: CREATOR_PRIVATE_DOCUMENT_BUCKET, file_name: file.originalname, content_type: contentType, size: file.size });
-    }
-    saveStarted = true;
-    const data = await influencerCore.saveCreatorWorkApproach(supabase, req.params.id, {
-      ...req.body, quote, retain_communication_file_ids: retainCommunicationFileIds,
-      communication_files: communicationFiles
-    }, req.user?.id, { submit }, outcome);
-    res.json({ success: true, data });
-  } catch (error) {
-    if (uploadedPaths.length && !outcome.persisted && (!saveStarted || (error.status >= 400 && error.status < 500))) {
-      for (const uploadedPath of uploadedPaths) {
-        await removeCreatorAttachmentIfUnshared(CREATOR_PRIVATE_DOCUMENT_BUCKET, uploadedPath).catch(() => {});
-      }
-    }
-    creatorApiError(res, error, submit ? "Could not submit Approach. Reload this work before retrying." : "Could not save the Approach draft.");
-  }
-}
-
-app.put("/api/creator-works/:id/approach-draft", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, (req, res) => {
-  creatorApproachCommunicationUpload.array("communication_files", 50)(req, res, uploadError => {
-    if (uploadError) return res.status(400).json({ success: false, error: uploadError.code === "LIMIT_FILE_SIZE"
-      ? "Each communication file must be 20 MB or smaller"
-      : uploadError.code === "LIMIT_FILE_COUNT" ? "You can upload up to 50 communication files"
-        : uploadError.message || "Communication file upload failed" });
-    void handleCreatorWorkApproachSave(req, res, false);
-  });
-});
-
-app.post("/api/creator-works/:id/approach", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, (req, res) => {
-  creatorApproachCommunicationUpload.array("communication_files", 50)(req, res, uploadError => {
-    if (uploadError) return res.status(400).json({ success: false, error: uploadError.code === "LIMIT_FILE_SIZE"
-      ? "Each communication file must be 20 MB or smaller"
-      : uploadError.code === "LIMIT_FILE_COUNT" ? "You can upload up to 50 communication files"
-        : uploadError.message || "Communication file upload failed" });
-    void handleCreatorWorkApproachSave(req, res, true);
-  });
-});
-
-app.patch("/api/influencers/:id/approach", requireAuth, requireInstagramCreatorApproachAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({
-    success: false,
-    error: "This compatibility endpoint no longer writes Creator data. Open the mapped work from Work List and use its Approach action."
   });
 });
 
@@ -1208,7 +766,6 @@ app.patch("/api/influencers/:id/execution", requireAuth, requireInstagramCreator
 
       const saved = await influencerCore.updateCreatorExecution(supabase, req.params.id, {
         products,
-        no_product: req.body.no_product === "true",
         ...(req.file ? { contract_path: contractPath, contract_file_name: req.file.originalname } : {}),
         tracking_link: req.body.tracking_link,
         dispatch_date: req.body.dispatch_date,
@@ -1227,6 +784,15 @@ app.patch("/api/influencers/:id/execution", requireAuth, requireInstagramCreator
   });
 });
 
+function paymentFileContentType(buffer) {
+  if (buffer.subarray(0, 5).toString() === "%PDF-") return "application/pdf";
+  if (buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return "image/png";
+  if (buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255) return "image/jpeg";
+  if (/^GIF8[79]a$/.test(buffer.subarray(0, 6).toString())) return "image/gif";
+  if (buffer.subarray(0, 4).toString() === "RIFF" && buffer.subarray(8, 12).toString() === "WEBP") return "image/webp";
+  return "application/octet-stream";
+}
+
 app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorPaymentAccess, requireCreatorWriteOrigin, (req, res) => {
   creatorPaymentUpload.any()(req, res, async uploadError => {
     if (uploadError) {
@@ -1244,22 +810,17 @@ app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorPa
       let invoicePath = null;
       const uploads = {};
       const fields = new Set();
-      const adRightsEntryIds = [];
       for (const file of req.files || []) {
         const field = file.fieldname.toLowerCase();
         if (fields.has(field)) throw new influencerCore.CreatorError("Duplicate Payment file field");
         fields.add(field);
         if (field !== "invoice" && req.body.ad_rights_invoice_version !== "1") throw new influencerCore.CreatorError("AD Rights invoice version 1 is required");
-        if (field !== "invoice") adRightsEntryIds.push(field.slice("ad_rights_invoice_".length));
       }
-      await influencerCore.assertLegacyAdRightsInvoiceUploadsAllowedForCreator(
-        supabase, req.params.id, adRightsEntryIds, req.user?.id, req.body
-      );
       for (const file of req.files || []) {
         const generalInvoice = file.fieldname.toLowerCase() === "invoice";
         const prefix = generalInvoice ? CREATOR_PAYMENT_INVOICE_KEY_PREFIX : CREATOR_AD_RIGHTS_INVOICE_KEY_PREFIX;
         const bucket = generalInvoice ? CREATOR_CONTRACT_BUCKET : CREATOR_AD_RIGHTS_BUCKET;
-        const contentType = creatorImageOrPdfContentType(file, generalInvoice ? "Payment invoice" : "AD Rights invoice");
+        const contentType = generalInvoice ? file.mimetype || "application/octet-stream" : paymentFileContentType(file.buffer);
         const storagePath = await uploadCreatorAttachment(
           bucket, prefix, file, contentType, generalInvoice ? "Payment invoice" : "AD Rights invoice"
         );
@@ -1282,7 +843,7 @@ app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorPa
         ...(Object.hasOwn(req.body, "ad_rights_entries") ? { ad_rights_entries: req.body.ad_rights_entries } : {}),
         ...(Object.hasOwn(req.body, "ad_rights_rate") ? { ad_rights_rate: req.body.ad_rights_rate } : {}),
         ...(Object.hasOwn(req.body, "ad_rights_months") ? { ad_rights_months: req.body.ad_rights_months } : {}),
-      }, uploads, outcome, req.user?.id);
+      }, uploads, outcome);
       res.json({ success: true, data: saved });
     } catch (error) {
       if (outcome.cleanupSafe) {
@@ -1293,7 +854,7 @@ app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorPa
   });
 });
 
-app.post("/api/influencers/:id/payment-done", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.post("/api/influencers/:id/payment-done", requireAuth, requireInstagramCreatorPaymentAccess, requireCreatorWriteOrigin, async (req, res) => {
   try { res.json({ success: true, data: await influencerCore.markCreatorPaymentDone(supabase, req.params.id) }); }
   catch (error) {
     if (error?.code === "42703" || error?.code === "PGRST204") return res.status(503).json({ success: false, error: "Payment completion storage is not ready. Apply backend/sql/creator_payment_done.sql in Supabase, then retry." });
@@ -1305,7 +866,7 @@ app.get("/api/influencers/:id/ad-rights-invoices/:entryId", requireAuth, require
   try {
     const invoice = await influencerCore.getCreatorAdRightsInvoice(supabase, req.params.id, req.params.entryId);
     const inline = ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"].includes(invoice.content_type);
-    const { data, error } = await supabase.storage.from(invoice.storage_bucket || CREATOR_AD_RIGHTS_BUCKET)
+    const { data, error } = await supabase.storage.from(CREATOR_AD_RIGHTS_BUCKET)
       .createSignedUrl(invoice.path, 300, inline ? {} : { download: invoice.file_name || true });
     if (error || !data?.signedUrl) throw error || new Error("Could not create AD Rights invoice link");
     res.json({ success: true, data: { url: data.signedUrl, download: !inline } });
@@ -1314,10 +875,10 @@ app.get("/api/influencers/:id/ad-rights-invoices/:entryId", requireAuth, require
 
 app.get("/api/influencers/:id/payment-documents/:documentType", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
-    const file = await influencerCore.getCreatorPaymentDocumentPath(supabase, req.params.id, req.params.documentType);
+    const pathKey = await influencerCore.getCreatorPaymentDocumentPath(supabase, req.params.id, req.params.documentType);
     const { data, error } = await supabase.storage
-      .from(file.storage_bucket || CREATOR_CONTRACT_BUCKET)
-      .createSignedUrl(file.storage_path, 300);
+      .from(CREATOR_CONTRACT_BUCKET)
+      .createSignedUrl(pathKey, 300);
     if (error || !data?.signedUrl) throw error || new Error("Could not create Payment document link");
     res.json({ success: true, data: { url: data.signedUrl } });
   } catch (error) { creatorApiError(res, error); }
@@ -1325,10 +886,10 @@ app.get("/api/influencers/:id/payment-documents/:documentType", requireAuth, req
 
 app.get("/api/influencers/:id/execution-contract", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
-    const file = await influencerCore.getCreatorExecutionContractPath(supabase, req.params.id);
+    const pathKey = await influencerCore.getCreatorExecutionContractPath(supabase, req.params.id);
     const { data, error } = await supabase.storage
-      .from(file.storage_bucket || CREATOR_CONTRACT_BUCKET)
-      .createSignedUrl(file.storage_path, 300);
+      .from(CREATOR_CONTRACT_BUCKET)
+      .createSignedUrl(pathKey, 300);
     if (error || !data?.signedUrl) throw error || new Error("Could not create Execution contract link");
     res.json({ success: true, data: { url: data.signedUrl } });
   } catch (error) { creatorApiError(res, error); }
@@ -1336,12 +897,19 @@ app.get("/api/influencers/:id/execution-contract", requireAuth, requireInstagram
 
 app.get("/api/influencers/:id/approach-communication/:fileId", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
-    const file = await influencerCore.getCreatorApproachCommunicationFilePath(supabase, req.params.id, req.params.fileId);
+    const pathKey = await influencerCore.getCreatorApproachCommunicationFilePath(supabase, req.params.id, req.params.fileId);
     const { data, error } = await supabase.storage
-      .from(file.storage_bucket || CREATOR_CONTRACT_BUCKET)
-      .createSignedUrl(file.storage_path, 300);
+      .from(CREATOR_CONTRACT_BUCKET)
+      .createSignedUrl(pathKey, 300);
     if (error || !data?.signedUrl) throw error || new Error("Could not create communication file link");
     res.json({ success: true, data: { url: data.signedUrl } });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.delete("/api/influencers/:id", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try {
+    const deleted = await influencerCore.deleteCreator(supabase, req.params.id);
+    res.json({ success: true, data: deleted });
   } catch (error) { creatorApiError(res, error); }
 });
 
@@ -1353,32 +921,223 @@ app.patch("/api/influencers/:id/metrics", requireAuth, requireInstagramCreatorEd
 });
 
 app.patch("/api/influencers/:id/accepted-details", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({ success: false, error: "Accepted creator details are historical. Use the normalized Work List for current work." });
+  try {
+    const details = await influencerCore.updateAcceptedCreatorDetails(supabase, req.params.id, req.body);
+    res.json({ success: true, data: details });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.patch("/api/influencers/:id/quotation-status", requireAuth, requireInstagramCreatorDecisionAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({ success: false, error: "Quotation decisions now belong to a work. Open Work Details." });
+  try {
+    const updated = await influencerCore.updateCreatorQuotationStatus(supabase, req.params.id, req.body, req.user?.id);
+    res.json({ success: true, data: updated });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.patch("/api/influencers/:id/followups/:followupId/founder-price", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({ success: false, error: "Founder offers now belong to a work. Create or review the offer from Work Details." });
+  try {
+    const updated = await influencerCore.updateFollowupFounderPrice(supabase, req.params.id, req.params.followupId, req.body);
+    res.json({ success: true, data: updated });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.get("/api/influencers/:id/followups", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
-  res.status(410).json({ success: false, error: "Profile follow-up history is available from Creator List. Work follow-ups are in Work Details." });
+  try {
+    const result = await influencerCore.listFollowups(supabase, req.params.id, req.query);
+    res.json({ success: true, ...result });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.post("/api/influencers/:id/followups", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({ success: false, error: "Follow-ups belong to a work. Add a remark or scheduled follow-up from Work Details." });
+  try {
+    const created = await influencerCore.addFollowup(supabase, req.params.id, req.body);
+    res.status(201).json({ success: true, data: created });
+  } catch (error) { creatorApiError(res, error); }
 });
 
 app.delete("/api/influencers/:id/followups/:followupId", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
-  res.status(410).json({ success: false, error: "Historical follow-ups are read-only. Remove a work follow-up from its Work Details history." });
+  try {
+    const deleted = await influencerCore.deleteFollowup(supabase, req.params.id, req.params.followupId);
+    res.json({ success: true, data: deleted });
+  } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/glatask/my-tasks", requireAuth, async (req, res) => {
+function requireGlaTaskRequest(req, res, next) {
+  if (req.user?.id && req.glaTaskUser?.id === req.user.id) return next();
+  return res.status(401).json({ success: false, error: "Authentication required" });
+}
+
+async function requireGlaTaskAuth(req, res, next) {
+  const authStarted = req.glaTaskPerf ? process.hrtime.bigint() : null;
   try {
-    const data = await glaTaskCore.myTasks(supabase, req.user.id, { category: req.query.category, status: req.query.status });
+    const token = req.cookies?.[AUTH_COOKIE_NAME];
+    if (!token) {
+      if (authStarted !== null) {
+        req.glaTaskPerf.authMs = Number(process.hrtime.bigint() - authStarted) / 1e6;
+        req.glaTaskPerf.authOutcome = "rejected";
+        req.glaTaskPerf.outcome = "authentication_required";
+      }
+      return res.status(401).json({ success: false, error: "Authentication required" });
+    }
+    const verifyStarted = req.glaTaskPerf ? process.hrtime.bigint() : null;
+    let decoded;
+    try { decoded = jwt.verify(token, getJwtSecret()); }
+    finally { if (verifyStarted !== null) req.glaTaskPerf.jwtVerifyMs = Number(process.hrtime.bigint() - verifyStarted) / 1e6; }
+    const accountStarted = req.glaTaskPerf ? process.hrtime.bigint() : null;
+    let employee;
+    try { employee = await glaTaskCore.trackPendingRead(req.glaTaskPerf, "load_active_gla_task_account", () => loadGlaTaskEmployeeById(decoded.id)); }
+    finally { if (accountStarted !== null) req.glaTaskPerf.accountReadMs = Number(process.hrtime.bigint() - accountStarted) / 1e6; }
+    if (!employee) {
+      if (authStarted !== null) {
+        req.glaTaskPerf.authMs = Number(process.hrtime.bigint() - authStarted) / 1e6;
+        req.glaTaskPerf.authOutcome = "rejected";
+        req.glaTaskPerf.outcome = "authentication_required";
+      }
+      return res.status(401).json({ success: false, error: "Authentication required" });
+    }
+    req.employeeRow = employee;
+    req.user = safeUser(employee);
+    if (authStarted !== null) {
+      req.glaTaskPerf.authMs = Number(process.hrtime.bigint() - authStarted) / 1e6;
+      req.glaTaskPerf.authOutcome = "success";
+    }
+    const validationStarted = req.glaTaskPerf ? process.hrtime.bigint() : null;
+    req.glaTaskUser = await glaTaskCore.getUser(supabase, decoded.id, employee);
+    if (validationStarted !== null) req.glaTaskPerf.glaTaskValidationMs = Number(process.hrtime.bigint() - validationStarted) / 1e6;
+    return next();
+  } catch (err) {
+    if (authStarted !== null && req.glaTaskPerf.authMs === null) {
+      req.glaTaskPerf.authMs = Number(process.hrtime.bigint() - authStarted) / 1e6;
+      req.glaTaskPerf.authOutcome = "error";
+    }
+    if (req.glaTaskPerf) {
+      req.glaTaskPerf.outcome = `error_${err?.code || err?.status || "unknown"}`;
+      if (req.glaTaskPerf.glaTaskValidationMs === null && req.glaTaskPerf.authOutcome === "success") {
+        req.glaTaskPerf.glaTaskValidationMs = Math.max(0, Number(process.hrtime.bigint() - authStarted) / 1e6 - req.glaTaskPerf.authMs);
+        req.glaTaskPerf.glaTaskValidationOutcome = `error_${err?.code || err?.status || "unknown"}`;
+      }
+    }
+    if (!req.user) return res.status(401).json({ success: false, error: "Authentication required" });
+    return res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
+  }
+}
+
+let activeGlaTaskPerfRequests = 0;
+
+app.use("/api/glatask", (req, res, next) => {
+  if (process.env.GLATASK_PERF !== "1") return next();
+  const pathname = String(req.originalUrl || "").split("?", 1)[0];
+  const kind = req.method === "POST" && pathname === "/api/glatask/tasks" ? "create"
+    : req.method === "POST" && pathname === "/api/glatask/notifications/read" ? "notifications-read" : "request";
+  const route = pathname
+    .replace(/^\/api\/glatask\/?/, "")
+    .replace(/^tasks\/[^/]+\/actions$/, "tasks/:id/actions")
+    .replace(/^tasks\/[^/]+\/submission-attachment$/, "tasks/:id/submission-attachment")
+    .replace(/^tasks\/[^/]+$/, "tasks/:id")
+    .replace(/^$/, "root")
+    .replace(/\//g, "-");
+  activeGlaTaskPerfRequests += 1;
+  const perf = req.glaTaskPerf = { kind, route, trace: crypto.randomUUID(), started: process.hrtime.bigint(), authMs: null, authOutcome: null, jwtVerifyMs: null, accountReadMs: null, glaTaskValidationMs: null, glaTaskValidationOutcome: null, serviceSpans: [], pendingServiceOperations: [], activeRequestsAtStart: activeGlaTaskPerfRequests, operationName: null, operationMs: null, operationStartedOffsetMs: null, operationAttempts: 0, operationOutcome: null, action: null, outcome: null, logged: false, disconnectObserved: false, downstreamCompletionLogged: false };
+  res.setHeader("X-GlaTask-Trace", perf.trace);
+  const originalWriteHead = res.writeHead;
+  res.writeHead = function (...args) {
+    if (!res.headersSent) {
+      if (perf.authMs === null && !req.user) {
+        perf.authMs = Number(process.hrtime.bigint() - perf.started) / 1e6;
+        perf.authOutcome = "rejected";
+      }
+      const totalMs = Number(process.hrtime.bigint() - perf.started) / 1e6;
+      const metrics = [
+        `gla-total;dur=${totalMs.toFixed(2)}`,
+        ...(perf.authMs === null ? [] : [`gla-auth;dur=${perf.authMs.toFixed(2)}`]),
+        ...(perf.jwtVerifyMs === null ? [] : [`gla-jwt;dur=${perf.jwtVerifyMs.toFixed(2)}`]),
+        ...(perf.accountReadMs === null ? [] : [`gla-account;dur=${perf.accountReadMs.toFixed(2)}`]),
+        ...(perf.glaTaskValidationMs === null ? [] : [`gla-validation;dur=${perf.glaTaskValidationMs.toFixed(2)}`]),
+        `gla-route;dur=${Math.max(0, totalMs - (perf.authMs || 0) - (perf.glaTaskValidationMs || 0)).toFixed(2)}`,
+        ...perf.serviceSpans.map(span => `gla-service;desc="${span.operation}";dur=${span.elapsed_ms.toFixed(2)}`),
+        ...(perf.operationMs === null ? [] : [`gla-operation;dur=${perf.operationMs.toFixed(2)}`]),
+        `gla-trace;desc=\"${perf.trace}\"`
+      ];
+      res.setHeader("Server-Timing", metrics.join(", "));
+    }
+    return originalWriteHead.apply(this, args);
+  };
+  const report = outcome => {
+    if (perf.logged) return;
+    perf.logged = true;
+    const responseLifecycle = outcome === "client_closed" ? "client_closed" : "finished";
+    if (responseLifecycle === "client_closed") {
+      perf.disconnectObserved = true;
+      perf.disconnectedAt = process.hrtime.bigint();
+      perf.pendingServiceOperationsAtResponseEnd = [...perf.pendingServiceOperations];
+    }
+    const activeRequestsAtEnd = Math.max(0, activeGlaTaskPerfRequests - 1);
+    activeGlaTaskPerfRequests = activeRequestsAtEnd;
+    const finalOutcome = outcome || perf.outcome || (res.statusCode < 400 ? "success" : `http_error_${res.statusCode}`);
+    const totalMs = Number(process.hrtime.bigint() - perf.started) / 1e6;
+    const record = {
+      type: kind === "create" ? "glatask-create-perf" : kind === "notifications-read" ? "glatask-notifications-read-perf" : "glatask-request-perf",
+      ...(kind === "request" ? { method: req.method, route: perf.route } : {}),
+      ...(perf.action ? { action: perf.action } : {}),
+      trace: perf.trace,
+      total_ms: totalMs,
+      auth_ms: perf.authMs,
+      jwt_verify_ms: perf.jwtVerifyMs,
+      account_read_ms: perf.accountReadMs,
+      gla_task_validation_ms: perf.glaTaskValidationMs,
+      route_ms: Number.isFinite(totalMs - (perf.authMs || 0) - (perf.glaTaskValidationMs || 0)) ? Math.max(0, totalMs - (perf.authMs || 0) - (perf.glaTaskValidationMs || 0)) : null,
+      status: res.statusCode,
+      outcome: finalOutcome,
+      response_lifecycle: responseLifecycle,
+      active_glatask_requests_at_start: perf.activeRequestsAtStart,
+      active_glatask_requests_at_end: activeRequestsAtEnd,
+      pending_service_operations_at_response_end: [...perf.pendingServiceOperations]
+    };
+    for (const span of perf.serviceSpans) {
+      const spanEnd = span.start_offset_ms + span.elapsed_ms;
+      span.overlap_count = perf.serviceSpans.filter(other => other !== span
+        && other.start_offset_ms < spanEnd
+        && other.start_offset_ms + other.elapsed_ms > span.start_offset_ms).length;
+    }
+    record.spans = [
+      ...(perf.authMs === null ? [] : [{ operation: "authenticate_and_load_account", parent: "request", start_offset_ms: 0, elapsed_ms: perf.authMs, attempts: 1, outcome: perf.authOutcome || "success" }]),
+      ...(perf.jwtVerifyMs === null ? [] : [{ operation: "verify_session_jwt", parent: "authenticate_and_load_account", start_offset_ms: 0, elapsed_ms: perf.jwtVerifyMs, attempts: 1, outcome: perf.authOutcome || "success" }]),
+      ...(perf.accountReadMs === null ? [] : [{ operation: "load_active_gla_task_account", parent: "authenticate_and_load_account", start_offset_ms: perf.jwtVerifyMs || 0, elapsed_ms: perf.accountReadMs, attempts: 1, outcome: perf.authOutcome || "success" }]),
+      ...(perf.glaTaskValidationMs === null ? [] : [{ operation: "validate_glatask_role_from_authenticated_row", parent: "request", start_offset_ms: perf.authMs, elapsed_ms: perf.glaTaskValidationMs, attempts: 1, outcome: perf.glaTaskValidationOutcome || "success" }]),
+      ...perf.serviceSpans,
+      { operation: perf.route, parent: "request", start_offset_ms: (perf.authMs || 0) + (perf.glaTaskValidationMs || 0), elapsed_ms: record.route_ms, attempts: 1, outcome: finalOutcome },
+      ...(perf.operationMs === null ? [] : [{ operation: perf.operationName || (kind === "create" ? "task_create_rpc" : "notifications_read_rpc"), parent: perf.route, start_offset_ms: perf.operationStartedOffsetMs, elapsed_ms: perf.operationMs, attempts: perf.operationAttempts, outcome: perf.operationOutcome || "success" }])
+    ];
+    if (kind !== "request") record[kind === "create" ? "rpc_ms" : "operation_ms"] = perf.operationMs;
+    else if (perf.operationName) record.operation_ms = perf.operationMs;
+    if (perf.operationAttempts) record.operation_attempts = perf.operationAttempts;
+    console.info(JSON.stringify(record));
+  };
+  res.once("finish", () => report());
+  res.once("close", () => { if (!res.writableFinished) report("client_closed"); });
+  next();
+}, requireGlaTaskAuth);
+
+app.get("/api/glatask/my-tasks", requireGlaTaskRequest, async (req, res) => {
+  try {
+    const data = await glaTaskCore.myTasks(supabase, req.user.id, { category: req.query.category, status: req.query.status }, req.glaTaskPerf);
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
+  }
+});
+
+app.get("/api/glatask/assigned-by-me", requireGlaTaskRequest, async (req, res) => {
+  try {
+    res.json({ success: true, data: await glaTaskCore.assignedByMe(supabase, req.user.id, req.glaTaskUser, req.glaTaskPerf) });
+  } catch (err) {
+    res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
+  }
+});
+
+app.get("/api/glatask/completed-tasks", requireGlaTaskRequest, async (req, res) => {
+  try {
+    const data = await glaTaskCore.completedTasks(supabase, req.user.id, req.query);
     res.json({ success: true, data });
   } catch (err) {
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
@@ -1396,19 +1155,22 @@ function glaTaskHttpStatus(error) {
 }
 
 function glaTaskErrorMessage(error) {
+  if (error?.status === 503 && /can_assign_tasks/i.test(error?.message || "")) return error.message;
   if (["PGRST202", "PGRST205", "42P01", "42703"].includes(error?.code)) return "GlaTask database changes must be applied before this feature is available.";
   return error?.message || "GlaTask request failed";
 }
 
-app.get("/api/glatask/context", requireAuth, async (req, res) => {
+app.get("/api/glatask/context", requireGlaTaskRequest, async (req, res) => {
   try {
-    res.json({ success: true, data: await glaTaskCore.getContext(supabase, req.user.id) });
+    res.setHeader("Cache-Control", "no-store");
+    const data = await glaTaskCore.getContext(supabase, req.user.id, req.glaTaskUser, req.glaTaskPerf);
+    res.json({ success: true, data: { ...data, portalUser: req.user } });
   } catch (err) {
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.get("/api/glatask/team-tasks", requireAuth, async (req, res) => {
+app.get("/api/glatask/team-tasks", requireGlaTaskRequest, async (req, res) => {
   try {
     const data = await glaTaskCore.teamOverview(supabase, req.user.id, {
       category: req.query.category || undefined,
@@ -1417,117 +1179,278 @@ app.get("/api/glatask/team-tasks", requireAuth, async (req, res) => {
       status: req.query.status || undefined,
       deadlineFrom: req.query.deadlineFrom || undefined,
       deadlineTo: req.query.deadlineTo || undefined
-    });
+    }, req.glaTaskUser, req.glaTaskPerf);
     res.json({ success: true, data });
   } catch (err) {
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.get("/api/glatask/workload", requireAuth, async (req, res) => {
+app.get("/api/glatask/workload", requireGlaTaskRequest, async (req, res) => {
   try {
-    res.json({ success: true, data: await glaTaskCore.workload(supabase, req.user.id) });
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const pageSize = 20;
+    const result = await glaTaskCore.workload(supabase, req.user.id, {
+      employee: req.query.employee || undefined,
+      category: req.query.category || undefined,
+      giver: req.query.giver || undefined,
+      status: req.query.status || undefined,
+      dateFrom: req.query.dateFrom || undefined,
+      dateTo: req.query.dateTo || undefined
+    }, req.glaTaskUser, req.glaTaskPerf);
+    const rows = result;
+    const visibleEffort = rows.filter(row => row.timer_visible);
+    const pending = rows.filter(row => !["completed", "cancelled"].includes(row.status));
+    const summary = {
+      pending_tasks: pending.length,
+      pending_approvals: rows.filter(row => row.status === "waiting_approval").length,
+      overdue: pending.filter(row => row.overdue).length,
+      estimated_minutes: pending.reduce((sum, row) => sum + (Number(row.time_needed_minutes) || 0), 0),
+      recorded_seconds: visibleEffort.reduce((sum, row) => sum + (Number(row.actual_seconds) || 0), 0),
+      ...(req.query.employee ? { overall_productivity_percent: result.overall_productivity_percent ?? null } : {}),
+      running_tasks: visibleEffort.filter(row => row.timer_running).length,
+      running_names: visibleEffort.filter(row => row.timer_running).map(row => `${row.assigned_to_name}: ${row.task_name}`),
+      running_timers: visibleEffort.filter(row => row.timer_running).map(row => ({ actual_seconds: row.actual_seconds, base_seconds: row.timer_base_seconds, started_at: row.timer_started_at })),
+      by_assignee: Object.fromEntries([...new Set(pending.map(row => row.assigned_to))].map(id => {
+        const assigned = pending.filter(row => row.assigned_to === id);
+        return [id, { pending_tasks: assigned.length, overdue: assigned.filter(row => row.overdue).length, estimated_minutes: assigned.reduce((sum, row) => sum + (Number(row.time_needed_minutes) || 0), 0) }];
+      }))
+    };
+    const employees = new Map((result.employees || []).map(row => [row.id, row]));
+    res.json({ success: true, data: rows.slice((page - 1) * pageSize, page * pageSize), summary, total: rows.length, page, pageSize, totalPages: Math.ceil(rows.length / pageSize), filter_options: { employees: [...employees.values()].sort((a, b) => a.name.localeCompare(b.name)), categories: result.categories || [], givers: result.givers || [] } });
   } catch (err) {
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.get("/api/glatask/approvals", requireAuth, async (req, res) => {
+app.get("/api/glatask/approvals", requireGlaTaskRequest, async (req, res) => {
   try {
-    res.json({ success: true, data: await glaTaskCore.approvals(supabase, req.user.id) });
+    res.json({ success: true, data: await glaTaskCore.approvals(supabase, req.user.id, req.glaTaskUser) });
   } catch (err) {
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.get("/api/glatask/notifications", requireAuth, async (req, res) => {
+app.get("/api/glatask/approvals/count", requireGlaTaskRequest, async (req, res) => {
   try {
-    res.json({ success: true, data: await glaTaskCore.notifications(supabase, req.user.id) });
+    res.json({ success: true, data: { count: await glaTaskCore.approvalCount(supabase, req.user.id, req.glaTaskUser) } });
   } catch (err) {
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.get("/api/glatask/tab-cues", requireAuth, async (req, res) => {
+app.get("/api/glatask/notifications", requireGlaTaskRequest, async (req, res) => {
   try {
-    res.json({ success: true, data: await glaTaskCore.tabCues(supabase, req.user.id) });
+    const limit = Math.min(100, Math.max(15, parseInt(req.query.limit, 10) || 15));
+    const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+    const all = await glaTaskCore.notifications(supabase, req.user.id, Number.MAX_SAFE_INTEGER, new Date(), req.glaTaskPerf);
+    res.json({ success: true, data: all.slice(offset, offset + limit), has_more: all.length > offset + limit, unread_count: all.filter(row => !row.read_at).length });
   } catch (err) {
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.post("/api/glatask/tab-cues/read", requireAuth, async (req, res) => {
+app.get("/api/glatask/notifications/history", requireGlaTaskRequest, async (req, res) => {
   try {
-    const updated = await glaTaskCore.markTabEventsSeen(supabase, req.user.id, req.body?.section);
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const requestedSize = parseInt(req.query.pageSize, 10) || 50;
+    const pageSize = [25, 50, 100].includes(requestedSize) ? requestedSize : 50;
+    const result = await glaTaskCore.notificationHistory(supabase, req.user.id, {
+      dateFrom: req.query.dateFrom,
+      dateTo: req.query.dateTo,
+      page,
+      pageSize
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
+  }
+});
+
+app.get("/api/glatask/tab-cues", requireGlaTaskRequest, async (req, res) => {
+  try {
+    res.json({ success: true, data: await glaTaskCore.tabCues(supabase, req.user.id, req.glaTaskPerf) });
+  } catch (err) {
+    res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
+  }
+});
+
+app.post("/api/glatask/tab-cues/read", requireGlaTaskRequest, async (req, res) => {
+  try {
+    const updated = await glaTaskCore.markTabEventsSeen(supabase, req.user.id, req.body?.section, req.glaTaskPerf);
     res.json({ success: true, data: { updated } });
   } catch (err) {
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.post("/api/glatask/notifications/read", requireAuth, async (req, res) => {
+app.get("/api/glatask/task-badges", requireGlaTaskRequest, async (req, res) => {
   try {
+    res.json({ success: true, data: await glaTaskCore.taskBadges(supabase, req.user.id, new Date(), req.glaTaskPerf) });
+  } catch (err) {
+    res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
+  }
+});
+
+app.post("/api/glatask/task-badges/read", requireGlaTaskRequest, async (req, res) => {
+  try {
+    const updated = await glaTaskCore.markTaskBadgeNotificationsSeen(supabase, req.user.id, req.body?.notification_ids);
+    res.json({ success: true, data: { updated } });
+  } catch (err) {
+    res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
+  }
+});
+
+app.post("/api/glatask/notifications/read", requireGlaTaskRequest, async (req, res) => {
+  try {
+    const operationStarted = req.glaTaskPerf ? process.hrtime.bigint() : null;
+    if (operationStarted !== null) {
+      req.glaTaskPerf.operationStartedOffsetMs = Number(operationStarted - req.glaTaskPerf.started) / 1e6;
+      req.glaTaskPerf.operationAttempts = 1;
+    }
     const updated = await glaTaskCore.markNotificationsRead(supabase, req.user.id, req.body?.notification_ids);
+    if (operationStarted !== null) { req.glaTaskPerf.operationMs = Number(process.hrtime.bigint() - operationStarted) / 1e6; req.glaTaskPerf.operationOutcome = "success"; }
+    if (req.glaTaskPerf) req.glaTaskPerf.outcome = "success";
     res.json({ success: true, data: { updated } });
   } catch (err) {
+    if (req.glaTaskPerf) {
+      if (req.glaTaskPerf.operationStartedOffsetMs !== null) {
+        req.glaTaskPerf.operationMs = Number(process.hrtime.bigint() - req.glaTaskPerf.started) / 1e6 - req.glaTaskPerf.operationStartedOffsetMs;
+        req.glaTaskPerf.operationOutcome = `error_${err?.code || err?.status || "unknown"}`;
+      }
+      req.glaTaskPerf.outcome = `error_${err?.code || err?.status || "unknown"}`;
+    }
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.get("/api/glatask/tasks/:id", requireAuth, async (req, res) => {
+app.get("/api/glatask/tasks/:id", requireGlaTaskRequest, async (req, res) => {
   try {
-    res.json({ success: true, data: await glaTaskCore.taskDetail(supabase, req.user.id, req.params.id) });
+    const task = await glaTaskCore.taskDetail(supabase, req.user.id, req.params.id, req.glaTaskUser);
+    for (const submission of task.submissions || []) {
+      if (!submission.attachment_path) continue;
+      const { data, error } = await supabase.storage.from("gla-task-attachments").createSignedUrl(submission.attachment_path, 300, { download: submission.attachment_name || true });
+      if (error) throw error;
+      submission.attachment_url = data?.signedUrl || null;
+      delete submission.attachment_path;
+    }
+    res.json({ success: true, data: task });
   } catch (err) {
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.post("/api/glatask/tasks", requireAuth, async (req, res) => {
+app.post("/api/glatask/tasks", requireGlaTaskRequest, async (req, res) => {
   try {
     const body = req.body || {};
-    if (!glaTaskCore.isHttpUrl(body.task_link)) return res.status(400).json({ success: false, error: "Task link must be an HTTP or HTTPS URL" });
+    if (body.task_link && !glaTaskCore.isHttpUrl(body.task_link)) return res.status(400).json({ success: false, error: "Task link must be an HTTP or HTTPS URL" });
+    const rpcStartedAt = req.glaTaskPerf ? process.hrtime.bigint() : null;
+    if (rpcStartedAt !== null) {
+      req.glaTaskPerf.operationStartedOffsetMs = Number(rpcStartedAt - req.glaTaskPerf.started) / 1e6;
+      req.glaTaskPerf.operationAttempts = 1;
+    }
     const data = await glaTaskCore.write(supabase, req.user.id, "create", {
       creation_request_id: body.creation_request_id,
       assigned_to: body.assigned_to,
       approver_id: body.approver_id,
+      reason: body.reason,
       category: body.category,
       task_name: body.task_name,
       task_link: body.task_link,
       submission_deadline: body.submission_deadline,
       time_needed_minutes: body.time_needed_minutes
     });
-    const task = data?.task || data;
-    for (const userId of new Set([task?.assigned_to, task?.approver_id].filter(id => id && id !== req.user.id))) {
-      emitToUser(userId, "glatask:update", { taskId: task.id, action: "assigned" });
-    }
+    if (rpcStartedAt !== null) { req.glaTaskPerf.operationMs = Number(process.hrtime.bigint() - rpcStartedAt) / 1e6; req.glaTaskPerf.operationOutcome = "success"; }
+    if (req.glaTaskPerf) req.glaTaskPerf.outcome = "success";
     res.status(201).json({ success: true, data });
   } catch (err) {
+    if (req.glaTaskPerf) {
+      if (req.glaTaskPerf.operationStartedOffsetMs !== null && req.glaTaskPerf.operationMs === null) {
+        req.glaTaskPerf.operationMs = Math.max(0, Number(process.hrtime.bigint() - req.glaTaskPerf.started) / 1e6 - req.glaTaskPerf.operationStartedOffsetMs);
+        req.glaTaskPerf.operationOutcome = `error_${err?.code || err?.status || "unknown"}`;
+      }
+      req.glaTaskPerf.outcome = `error_${err?.code || err?.status || "unknown"}`;
+    }
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.post("/api/glatask/tasks/:id/actions", requireAuth, async (req, res) => {
-  const allowedActions = new Set(["start", "resume", "pause", "stop_for_submission", "submit", "approve", "request_changes", "override_review", "update_planning", "reassign", "cancel", "reopen", "delegate_approval", "comment", "request_change", "request_cancel", "correct_session"]);
+const glaTaskProofUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 1, fileSize: 2 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    const extension = path.extname(file.originalname || "").toLowerCase();
+    if (![".pdf", ".docx", ".xlsx", ".csv", ".txt"].includes(extension)) return callback(new Error("Proof file must be PDF, DOCX, XLSX, CSV or TXT"));
+    callback(null, true);
+  }
+});
+
+app.post("/api/glatask/tasks/:id/submission-attachment", requireGlaTaskRequest, (req, res) => {
+  glaTaskProofUpload.single("file")(req, res, async uploadError => {
+    if (uploadError) return res.status(400).json({ success: false, error: uploadError.code === "LIMIT_FILE_SIZE" ? "Proof file must be 2 MB or smaller" : uploadError.message || "Proof upload failed" });
+    try {
+      const task = await glaTaskCore.taskDetail(supabase, req.user.id, req.params.id, req.glaTaskUser);
+      if (task.assigned_to !== req.user.id || task.status !== "in_progress") return res.status(403).json({ success: false, error: "Only the assigned worker can attach proof to active work" });
+      if (!req.file || req.file.size < 1) return res.status(400).json({ success: false, error: "Choose a non-empty proof file" });
+      const ext = path.extname(req.file.originalname).toLowerCase();
+      const allowedMime = { ".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".csv": "text/csv", ".txt": "text/plain" };
+      const objectPath = `${req.params.id}/${req.user.id}/${crypto.randomUUID()}${ext}`;
+      const { error } = await supabase.storage.from("gla-task-attachments").upload(objectPath, req.file.buffer, { contentType: allowedMime[ext], upsert: false });
+      if (error) throw error;
+      res.status(201).json({ success: true, data: { attachment_path: objectPath, attachment_name: path.basename(req.file.originalname).slice(0, 240), attachment_content_type: allowedMime[ext], attachment_size: req.file.size } });
+    } catch (err) {
+      res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
+    }
+  });
+});
+
+app.post("/api/glatask/tasks/:id/actions", requireGlaTaskRequest, async (req, res) => {
+  const allowedActions = new Set(["start", "stop_for_submission", "submit", "approve", "request_changes", "update_planning", "reassign", "cancel", "delegate_approval", "comment", "correct_session"]);
   const action = String(req.body?.action || "");
   if (!allowedActions.has(action)) return res.status(400).json({ success: false, error: "Unsupported task action" });
+  if (req.glaTaskPerf) req.glaTaskPerf.action = action;
   try {
     const body = req.body || {};
-    if (["submit"].includes(action) && !glaTaskCore.isHttpUrl(body.execution_link, true)) return res.status(400).json({ success: false, error: "Execution Link must be a valid HTTP or HTTPS URL" });
+    if (action === "submit") {
+      const links = Array.isArray(body.proof_links) ? body.proof_links : (body.execution_link ? [body.execution_link] : []);
+      if (links.length > 5 || links.some(link => !glaTaskCore.isHttpUrl(link, true))) return res.status(400).json({ success: false, error: "Provide up to five valid HTTP or HTTPS proof links" });
+      if (String(body.proof_text || "").length > 80) return res.status(400).json({ success: false, error: "Proof text must be 80 characters or fewer" });
+      if ((String(body.proof_text || "").trim() && links.length) || (String(body.proof_text || "").trim() && body.attachment_path) || (links.length && body.attachment_path)) return res.status(400).json({ success: false, error: "Choose one proof format: text, links, or one file" });
+      body.proof_links = links;
+      body.execution_link = links[0] || null;
+    }
     if (action === "update_planning" && body.task_link && !glaTaskCore.isHttpUrl(body.task_link)) return res.status(400).json({ success: false, error: "Task link must be an HTTP or HTTPS URL" });
-    const data = await glaTaskCore.write(supabase, req.user.id, action, { ...body, task_id: req.params.id });
-    const task = data?.task || data;
-    if (task?.assigned_to && task.assigned_to !== req.user.id) emitToUser(task.assigned_to, "glatask:update", { taskId: task.id, action });
-    if (task?.task_giver_id && task.task_giver_id !== req.user.id) emitToUser(task.task_giver_id, "glatask:update", { taskId: task.id, action });
-    if (task?.approver_id && task.approver_id !== req.user.id) emitToUser(task.approver_id, "glatask:update", { taskId: task.id, action });
+    const operationStarted = req.glaTaskPerf ? process.hrtime.bigint() : null;
+    if (operationStarted !== null) {
+      req.glaTaskPerf.operationName = "task_action_rpc";
+      req.glaTaskPerf.operationStartedOffsetMs = Number(operationStarted - req.glaTaskPerf.started) / 1e6;
+      req.glaTaskPerf.operationAttempts = 1;
+    }
+    let data;
+    try {
+      data = await glaTaskCore.write(supabase, req.user.id, action, { ...body, task_id: req.params.id });
+      if (operationStarted !== null) {
+        req.glaTaskPerf.operationMs = Number(process.hrtime.bigint() - operationStarted) / 1e6;
+        req.glaTaskPerf.operationOutcome = "success";
+      }
+    } catch (error) {
+      if (operationStarted !== null) {
+        req.glaTaskPerf.operationMs = Number(process.hrtime.bigint() - operationStarted) / 1e6;
+        req.glaTaskPerf.operationOutcome = `error_${error?.code || error?.status || "unknown"}`;
+      }
+      throw error;
+    }
+    if (req.glaTaskPerf) req.glaTaskPerf.outcome = "success";
     res.json({ success: true, data });
   } catch (err) {
+    if (req.glaTaskPerf) req.glaTaskPerf.outcome = `error_${err?.code || err?.status || "unknown"}`;
     res.status(glaTaskHttpStatus(err)).json({ success: false, error: glaTaskErrorMessage(err) });
   }
 });
 
-app.post("/api/glatask/admin/config", requireAuth, async (req, res) => {
+app.post("/api/glatask/admin/config", requireGlaTaskRequest, async (req, res) => {
   const action = String(req.body?.action || "");
-  if (!["set_user_role", "upsert_membership", "deactivate_membership"].includes(action)) return res.status(400).json({ success: false, error: "Unsupported GlaTask configuration action" });
+  if (!["set_user_role", "revoke_user_role", "upsert_membership", "deactivate_membership"].includes(action)) return res.status(400).json({ success: false, error: "Unsupported GlaTask configuration action" });
   try {
     const { data, error } = await supabase.rpc("gla_task_admin_config", { p_actor_id: req.user.id, p_action: action, p_payload: req.body?.payload || {} });
     if (error) throw error;
@@ -1588,6 +1511,22 @@ function requirePageFounderDashboardAccess(req, res, next) {
   }
   return next();
 }
+async function requireGlaTaskPageAuth(req, res, next) {
+  try {
+    const token = req.cookies?.[AUTH_COOKIE_NAME];
+    if (!token) return res.redirect("/login.html");
+    const decoded = jwt.verify(token, getJwtSecret());
+    const employee = await loadGlaTaskEmployeeById(decoded.id);
+    if (!employee) return res.redirect("/login.html");
+    req.employeeRow = employee;
+    req.user = safeUser(employee);
+    req.glaTaskUser = await glaTaskCore.getUser(supabase, decoded.id, employee);
+    return next();
+  } catch (error) {
+    if (error?.status === 403 || error?.status === 401) return res.status(403).send("GlaTask access must be granted by an Admin.");
+    return res.status(glaTaskHttpStatus(error)).send(glaTaskErrorMessage(error));
+  }
+}
 
 app.get("/login.html", sendFrontendFile("login.html"));
 
@@ -1611,7 +1550,7 @@ app.get("/founder-dashboard.html", requirePageAuth, requirePageFounderDashboardA
 
 app.get("/users.html", requirePageAuth, sendFrontendFile("users.html"));
 
-app.get("/glatask.html", requirePageAuth, sendFrontendFile("glatask.html"));
+app.get("/glatask.html", requireGlaTaskPageAuth, sendFrontendFile("glatask.html"));
 
 // Case-insensitive filesystems or encoded paths must not bypass page auth in static serving.
 const protectedPagePermissions = new Map([
@@ -1682,6 +1621,9 @@ function employeeListRow(row) {
   const creatorEditAccess = Object.hasOwn(row, "instagram_creator_edit_access")
     ? row.instagram_creator_edit_access === true
     : row.instagram_creator_access === true;
+  const creatorStageAccess = (column) => Object.hasOwn(row, column)
+    ? row[column] === true
+    : creatorEditAccess;
   return {
     id: row.id,
     employee_name: row.employee_name || "",
@@ -1705,11 +1647,11 @@ function employeeListRow(row) {
     instagram_creator_access: creatorEditAccess,
     instagram_creator_view_access: creatorViewAccess || creatorEditAccess,
     instagram_creator_edit_access: creatorEditAccess,
-    instagram_creator_decision_access: creatorEditAccess,
-    instagram_creator_approach_access: creatorEditAccess,
-    instagram_creator_negotiation_access: creatorEditAccess,
-    instagram_creator_execution_access: creatorEditAccess,
-    instagram_creator_payment_access: creatorEditAccess,
+    instagram_creator_decision_access: creatorStageAccess("instagram_creator_decision_access"),
+    instagram_creator_approach_access: creatorStageAccess("instagram_creator_approach_access"),
+    instagram_creator_negotiation_access: creatorStageAccess("instagram_creator_negotiation_access"),
+    instagram_creator_execution_access: creatorStageAccess("instagram_creator_execution_access"),
+    instagram_creator_payment_access: creatorStageAccess("instagram_creator_payment_access"),
     is_active: row.is_active === true,
     cod_report_tags: Array.isArray(row.cod_report_tags) ? row.cod_report_tags : [],
     abc_report_tags: Array.isArray(row.abc_report_tags) ? row.abc_report_tags : [],
@@ -1779,14 +1721,6 @@ function requireAdminFounderDashboardAccess(req, res, next) {
     return res.status(403).json({ success: false, error: "Admin access required for the Instagram Founders Dashboard" });
   }
   next();
-}
-
-function requireCreatorPaymentSettlementAccess(req, res, next) {
-  if (req.user?.userRole === "ADMIN") return next();
-  if (req.user?.instagramCreatorEditAccess === true
-    && req.user?.instagramCreatorViewAccess === true
-    && req.user?.instagramCreatorPaymentAccess === true) return next();
-  return res.status(403).json({ success: false, error: "Assigned Creator handler with Payment access required" });
 }
 
 const requireUploadAccess = requirePermission("uploadPortalAccess", "Upload access required");
@@ -2155,6 +2089,16 @@ function validateEmployeePayload(body, { requirePassword = false } = {}) {
   const cod_c2p_tags = parseReportTags(body.cod_c2p_tags);
   const cs_tags = parseReportTags(body.cs_tags);
   const creatorEditAccess = normalizeBoolean(body.instagram_creator_edit_access) || normalizeBoolean(body.instagram_creator_access);
+  const hasCreatorStagePayload = [
+    "instagram_creator_decision_access",
+    "instagram_creator_approach_access",
+    "instagram_creator_negotiation_access",
+    "instagram_creator_execution_access",
+    "instagram_creator_payment_access"
+  ].some(column => Object.hasOwn(body, column));
+  const creatorStageAccess = (column) => hasCreatorStagePayload
+    ? normalizeBoolean(body[column])
+    : creatorEditAccess;
 
   if (!employee_name) throw new Error("Employee name is required");
   if (!email || !email.includes("@")) throw new Error("Valid email is required");
@@ -2187,11 +2131,11 @@ function validateEmployeePayload(body, { requirePassword = false } = {}) {
     instagram_creator_edit_access: creatorEditAccess,
     // Keep the legacy field synchronized while older clients are still in use.
     instagram_creator_access: creatorEditAccess,
-    instagram_creator_decision_access: creatorEditAccess,
-    instagram_creator_approach_access: creatorEditAccess,
-    instagram_creator_negotiation_access: creatorEditAccess,
-    instagram_creator_execution_access: creatorEditAccess,
-    instagram_creator_payment_access: creatorEditAccess,
+    instagram_creator_decision_access: creatorStageAccess("instagram_creator_decision_access"),
+    instagram_creator_approach_access: creatorStageAccess("instagram_creator_approach_access"),
+    instagram_creator_negotiation_access: creatorStageAccess("instagram_creator_negotiation_access"),
+    instagram_creator_execution_access: creatorStageAccess("instagram_creator_execution_access"),
+    instagram_creator_payment_access: creatorStageAccess("instagram_creator_payment_access"),
     is_active: body.is_active === undefined ? true : normalizeBoolean(body.is_active),
     cod_report_tags,
     abc_report_tags,
@@ -8058,13 +8002,10 @@ app.get("/api/reports/ndr-work-export", requireAuth, requireOfdNdrRtoReportAcces
   }
 });
 
-const server = http.createServer(app);
-initSocket(server);
-
 if (require.main === module) {
-  server.listen(PORT, () => {
+  app.listen(PORT, HOST, () => {
     const missingEnvVars = getMissingRequiredEnvVars();
-    console.log(`Portal running at http://localhost:${PORT}`);
+    console.log(`Portal listening on ${HOST}:${PORT} (local: http://localhost:${PORT})`);
     if (missingEnvVars.length) {
       console.error("[startup] Missing required environment variables:", missingEnvVars.join(", "));
     }
@@ -8086,7 +8027,7 @@ if (require.main === module) {
     };
     const firstReminderSweep = setTimeout(emitGlaTaskReminders, 30_000);
     firstReminderSweep.unref();
-    const reminderSweep = setInterval(emitGlaTaskReminders, 15 * 60 * 1000);
+    const reminderSweep = setInterval(emitGlaTaskReminders, 60 * 1000);
     reminderSweep.unref();
   });
 }

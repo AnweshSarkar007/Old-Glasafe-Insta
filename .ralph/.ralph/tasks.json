@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-18T10:25:51.661Z",
+  "source": ".ralph/prd.md",
+  "tasks": [
+    {
+      "id": "T001",
+      "title": "`ralph init` creates a working project scaffold",
+      "description": "",
+      "acceptanceCriteria": [
+        "`ralph init` creates a working project scaffold"
+      ],
+      "verificationHints": {
+        "commands": [],
+        "notes": []
+      },
+      "dependsOn": [],
+      "status": "pending",
+      "retryCount": 0,
+      "contextFiles": [],
+      "estimatedLoad": 0.12,
+      "crossLayer": false,
+      "splitRecommended": false,
+      "lastFailure": null
+    },
+    {
+      "id": "T002",
+      "title": "`ralph plan` generates a valid task graph from a PRD",
+      "description": "",
+      "acceptanceCriteria": [
+        "`ralph plan` generates a valid task graph from a PRD"
+      ],
+      "verificationHints": {
+        "commands": [],
+        "notes": []
+      },
+      "dependsOn": [],
+      "status": "pending",
+      "retryCount": 0,
+      "contextFiles": [],
+      "estimatedLoad": 0.12,
+      "crossLayer": false,
+      "splitRecommended": false,
+      "lastFailure": null
+    },
+    {
+      "id": "T003",
+      "title": "`ralph run` executes a task via Codex CLI",
+      "description": "",
+      "acceptanceCriteria": [
+        "`ralph run` executes a task via Codex CLI"
+      ],
+      "verificationHints": {
+        "commands": [],
+        "notes": []
+      },
+      "dependsOn": [],
+      "status": "pending",
+      "retryCount": 0,
+      "contextFiles": [
+        "src/cli.ts"
+      ],
+      "estimatedLoad": 0.2,
+      "crossLayer": false,
+      "splitRecommended": false,
+      "lastFailure": null
+    },
+    {
+      "id": "T004",
+      "title": "`ralph verify` runs configured validation commands",
+      "description": "",
+      "acceptanceCriteria": [
+        "`ralph verify` runs configured validation commands"
+      ],
+      "verificationHints": {
+        "commands": [],
+        "notes": [
+          "Confirm the task outcome before marking it complete."
+        ]
+      },
+      "dependsOn": [],
+      "status": "pending",
+      "retryCount": 0,
+      "contextFiles": [
+        "src/commands/"
+      ],
+      "estimatedLoad": 0.28,
+      "crossLayer": false,
+      "splitRecommended": false,
+      "lastFailure": null
+    },
+    {
+      "id": "T005",
+      "title": "`ralph status` shows current phase and next action",
+      "description": "",
+      "acceptanceCriteria": [
+        "`ralph status` shows current phase and next action"
+      ],
+      "verificationHints": {
+        "commands": [],
+        "notes": []
+      },
+      "dependsOn": [],
+      "status": "pending",
+      "retryCount": 0,
+      "contextFiles": [],
+      "estimatedLoad": 0.12,
+      "crossLayer": false,
+      "splitRecommended": false,
+      "lastFailure": null
+    },
+    {
+      "id": "T006",
+      "title": "runtime state persists across interrupted sessions",
+      "description": "",
+      "acceptanceCriteria": [
+        "runtime state persists across interrupted sessions"
+      ],
+      "verificationHints": {
+        "commands": [],
+        "notes": []
+      },
+      "dependsOn": [],
+      "status": "pending",
+      "retryCount": 0,
+      "contextFiles": [],
+      "estimatedLoad": 0.12,
+      "crossLayer": false,
+      "splitRecommended": false,
+      "lastFailure": null
+    }
+  ]
+}

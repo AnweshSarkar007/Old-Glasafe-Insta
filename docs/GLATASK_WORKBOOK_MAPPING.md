@@ -1,4 +1,4 @@
-# GlaTask workbook identity review
+﻿# GlaTask workbook identity review
 
 Prepared 2026-12-07 from `C:\Users\anwes\Downloads\GLASAFE_TECH WORK (1).xlsx` (TEAM sheet), then reconciled with read-only Supabase lookups on 2026-12-09. The tables below map workbook identities to accounts and document the active membership records already present in the configured project. This update did not change any live account, role, or membership.
 
@@ -14,24 +14,24 @@ Prepared 2026-12-07 from `C:\Users\anwes\Downloads\GLASAFE_TECH WORK (1).xlsx` (
 | Subhadeep | DESIGN TEAM | MEGHA | Megha Paul (`ac15b3cb-3872-4fd5-8008-662541d0ca73`) | active account; active Performance membership verified and included in seed |
 | Subhadeep | DESIGN TEAM | Soumyadip Kar | Soumyadip kar (`6c7bc3d0-fbc7-4be6-82f0-62f9bb346a9d`) | active account; active Performance membership verified and included in seed |
 | Subhadeep | CONTENT | ARUNIMA | Arunima Adhikary (`c83aaacf-2fed-42d6-93a6-d471b25db7d8`) | unique active first-name match; included in prepared seed |
-| Subhadeep | CONTENT | PRAGNA | — | unresolved: no account found |
+| Subhadeep | CONTENT | PRAGNA | Pragna (`acc4f9de-a3a6-47f9-a970-39c77dcdf428`) | Owner supplied the employee_users.id; owner confirms active link; included in prepared seed as Performance |
 | Subhadeep | CONTENT | TRISHITA | Trishita nandi (`d3a503f3-d258-40a7-bd10-a2317fd540c1`) | unique active first-name match; included in prepared seed as both member and manager |
 | Subhadeep | CONTENT | YASHVI | Yashvi Baid (`81a42bae-2f53-48f1-b56f-a86958322ee8`) | unique active first-name match; included in prepared seed |
 | Subhadeep | INFLUENCER/UGC | ANJALI | Anjali Dash (`6b459695-2df0-4271-b8d7-61de68550860`) | unique active first-name match; included in prepared seed |
-| Subhadeep | INFLUENCER/UGC | UTSAV | — | unresolved: no account found |
-| Trishita | DESIGN TEAM | ISHITA | Ishita Chakraborty (`b1ac8bdd-c081-4102-937d-702dd5c360c0`) | active account; active Socials membership verified and included in seed |
+| Subhadeep | INFLUENCER/UGC | UTSAV | Utsav (`24fc0ec2-1d6b-4f93-a4e7-273588c9b393`) | Owner supplied the employee_users.id; owner confirms active link; included in prepared seed as Performance |
+| Trishita | CONTENT | PRAGNA | Pragna (`acc4f9de-a3a6-47f9-a970-39c77dcdf428`) | Owner confirmed Content subgroup under the Socials category. Update the existing membership in place before any seed rerun. |
 | Trishita | DESIGN TEAM | MEGHA | Megha Paul (`ac15b3cb-3872-4fd5-8008-662541d0ca73`) | active account; active Socials membership verified and included in seed |
 | Trishita | DESIGN TEAM | Soumyadip Kar | Soumyadip kar (`6c7bc3d0-fbc7-4be6-82f0-62f9bb346a9d`) | active account; active Socials membership verified and included in seed |
 | Trishita | INFLUENCER/UGC | ANJALI | Anjali Dash (`6b459695-2df0-4271-b8d7-61de68550860`) | unique active first-name match; included in prepared seed |
-| Trishita | INFLUENCER/UGC | UTSAV | — | unresolved: no account found |
+| Trishita | INFLUENCER/UGC | UTSAV | Utsav (`24fc0ec2-1d6b-4f93-a4e7-273588c9b393`) | Owner supplied the employee_users.id; owner confirms active link; included in prepared seed as Socials |
 | Trishita | SOCIALS | YASHVI | Yashvi Baid (`81a42bae-2f53-48f1-b56f-a86958322ee8`) | unique active first-name match; included in prepared seed |
-| Trishita | SOCIALS | HEMAGI | Hemangi Thakkar (`df1ec7d7-0867-4afb-86b8-f2d5bd3bccf2`) | spelling differs; active Socials membership is present in the configured project and included in seed |
+| Trishita | SOCIALS | HEMAGI | **Hemangi Thakkar** (`df1ec7d7-0867-4afb-86b8-f2d5bd3bccf2`) | canonical employee identity; “HEMAGI” is the workbook source label only; Trishita's Socials membership maps to Hemangi's account |
 | Trishita | SOCIALS | HAZEL | Hazel Augustine (`0c5b29ac-cce6-45cf-8252-2cf3962f32f1`) | unique active first-name match; included in prepared seed |
-| Trishita | SOCIALS | VIDEO EDITOR | — | role placeholder, not a person; unresolved |
+| Trishita | SOCIALS | VIDEO EDITOR | - | User confirms this is not an account or membership; excluded from the prepared seed. Live database absence remains unverified. |
 | Abhishek | DESIGN TEAM | ISHITA | Ishita Chakraborty (`b1ac8bdd-c081-4102-937d-702dd5c360c0`) | active E-Commerce membership verified and included in seed |
 | Abhishek | DESIGN TEAM | MEGHA | Megha Paul (`ac15b3cb-3872-4fd5-8008-662541d0ca73`) | active E-Commerce membership verified and included in seed |
 | Abhishek | DESIGN TEAM | Soumyadip Kar | Soumyadip kar (`6c7bc3d0-fbc7-4be6-82f0-62f9bb346a9d`) | active E-Commerce membership verified and included in seed |
-| Abhishek | CONTENT | PRAGNA | — | unresolved: no account found |
+| Abhishek | CONTENT | PRAGNA | Pragna (`acc4f9de-a3a6-47f9-a970-39c77dcdf428`) | Owner supplied the employee_users.id; owner confirms active link; included in prepared seed as E-Commerce |
 | Abhishek | CONTENT | YASHVI | Yashvi Baid (`81a42bae-2f53-48f1-b56f-a86958322ee8`) | active E-Commerce membership verified and included in seed |
 | Abhishek | OPERATIONS | SUJIT | Sujit Mahanta (`23e2a282-8b64-4703-8c8e-89d11e9d6f6c`) | active E-Commerce membership verified and included in seed |
 | Shweta (source spelling) | OPERATIONS | SUJIT | Sujit Mahanta (`23e2a282-8b64-4703-8c8e-89d11e9d6f6c`) | confirmed relationship; included as Operations |
@@ -59,4 +59,4 @@ Prepared 2026-12-07 from `C:\Users\anwes\Downloads\GLASAFE_TECH WORK (1).xlsx` (
 
 ## Import status
 
-The original workbook has 34 manager/person relationship rows plus two explicit Technology links. A read-only check on 2026-12-09 found 31 active configured-project memberships: 29 manager/person links and the two explicit Technology links. The prepared seed now represents those 31 links and the four manager roles/categories. Pragna and Utsav have no employee accounts (four workbook relationships remain unlinked); VIDEO EDITOR is a role placeholder. Hemagi is linked to Hemangi Thakkar in the live roster. The confirmed category policy is Subhadeep -> Performance, Abhishek -> E-Commerce, Trishita -> Socials, Shweta -> Operations (including Design), and Technology only on the explicit Abhradeep/Anwesh links.
+A read-only check on 2026-12-09 found 31 active configured-project memberships (29 manager/person links and two Technology links); this is a historical snapshot, not current roster verification. The owner later confirmed five active links: Pragna under Subhadeep, Trishita and Abhishek, and Utsav under Trishita and Subhadeep, and supplied both employee_users.id values. The prepared idempotent seed now includes all five relationships and has 36 links total; PGlite verifies the exact IDs, managers and category mappings. The historical live count is unchanged until an authorized manual apply. VIDEO EDITOR is a role placeholder and is excluded from the seed; current live absence is unverified. **HEMAGI is the workbook source label for the canonical employee account Hemangi Thakkar** (`df1ec7d7-0867-4afb-86b8-f2d5bd3bccf2`); the prepared Trishita/Socials membership is linked to that account. Categories remain Subhadeep -> Performance, Abhishek -> E-Commerce, Trishita -> Socials, Shweta -> Operations (including Design), and Technology only on explicit Abhradeep/Anwesh links.

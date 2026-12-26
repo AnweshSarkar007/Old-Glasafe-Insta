@@ -271,7 +271,7 @@
     <table>
       <thead>
         <tr>
-        <th>Employee Name</th><th>Email</th><th>Designation</th><th>Role</th><th>COD Tags</th><th>COD C2P Tags</th><th>ABC Tags</th><th>CS Tags</th><th class="upload-portal-column">Upload Portal</th><th>Workspace Access</th><th>Report Access</th><th>User Management</th><th>Delete Remarks</th><th>Team Performance</th><th>Founder Dashboard</th><th>Instagram Creator View</th><th>Instagram Creator Edit</th><th>Status</th><th>Last Login</th><th>Actions</th>
+        <th>Employee Name</th><th>Email</th><th>Designation</th><th>Role</th><th>COD Tags</th><th>COD C2P Tags</th><th>ABC Tags</th><th>CS Tags</th><th class="upload-portal-column">Upload Portal</th><th>Workspace Access</th><th>Report Access</th><th>User Management</th><th>Delete Remarks</th><th>Team Performance</th><th>Founder Dashboard</th><th>Instagram Creator View</th><th>Instagram Creator Edit</th><th>Instagram Creator Decision</th><th>Instagram Creator Approach</th><th>Instagram Creator Negotiation</th><th>Instagram Creator Execution</th><th>Instagram Creator Payment</th><th>Status</th><th>Last Login</th><th>Actions</th>
         </tr>
       </thead>
       <tbody id="employeeRows"></tbody>
@@ -333,9 +333,14 @@
         <div><label>Team Performance Access</label><select id="teamPerformanceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Founder Dashboard Access</label><select id="founderDashboardAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         </div>
-        <div class="users-form-section full"><h3>Instagram Creator permissions</h3><p class="users-form-section__hint">View access is read-only. Edit access allows Creator workflow changes. Admins have Founder access.</p>
+        <div class="users-form-section full"><h3>Instagram Creator permissions</h3><p class="users-form-section__hint">View access is required before Edit or any workflow-stage permission can be enabled.</p>
         <div><label>Instagram Creator View Access</label><select id="instagramCreatorViewAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Instagram Creator Edit Access</label><select id="instagramCreatorEditAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Decision Access</label><select id="instagramCreatorDecisionAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Approach Access</label><select id="instagramCreatorApproachAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Negotiation Access</label><select id="instagramCreatorNegotiationAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Execution Access</label><select id="instagramCreatorExecutionAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Payment Access</label><select id="instagramCreatorPaymentAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Active</label><select id="isActive"><option value="true">Yes</option><option value="false">No</option></select></div>
         </div>
       </div>
@@ -361,7 +366,7 @@
     </form>
   </dialog>
 
-<script src="./js/premium-ux.js?v=20261218"></script>
+<script src="./js/premium-ux.js?v=20261207"></script>
   <script src="./js/helpers.js?v=20260909"></script>
   <script>
     let employees = [];
@@ -440,7 +445,16 @@
     function syncCreatorPermissionUI() {
       if (instagramCreatorEditAccess.value === "true") instagramCreatorViewAccess.value = "true";
       instagramCreatorEditAccess.disabled = instagramCreatorViewAccess.value !== "true";
-      if (instagramCreatorViewAccess.value !== "true") instagramCreatorEditAccess.value = "false";
+      const creatorViewEnabled = instagramCreatorViewAccess.value === "true";
+      if (!creatorViewEnabled) {
+        instagramCreatorEditAccess.value = "false";
+        [instagramCreatorDecisionAccess, instagramCreatorApproachAccess, instagramCreatorNegotiationAccess, instagramCreatorExecutionAccess, instagramCreatorPaymentAccess].forEach(field => {
+          field.value = "false";
+          field.disabled = true;
+        });
+      } else {
+        [instagramCreatorDecisionAccess, instagramCreatorApproachAccess, instagramCreatorNegotiationAccess, instagramCreatorExecutionAccess, instagramCreatorPaymentAccess].forEach(field => { field.disabled = false; });
+      }
     }
 
     async function loadMe() {
@@ -466,7 +480,7 @@
     }
 
     function renderEmployees() {
-      const labels = ["Employee Name", "Email", "Designation", "Role", "COD Tags", "COD C2P Tags", "ABC Tags", "CS Tags", "Upload Portal", "Workspace Access", "Report Access", "User Management", "Delete Remarks", "Team Performance", "Founder Dashboard", "Instagram Creator View Access", "Instagram Creator Edit Access", "Status", "Last Login", "Actions"];
+      const labels = ["Employee Name", "Email", "Designation", "Role", "COD Tags", "COD C2P Tags", "ABC Tags", "CS Tags", "Upload Portal", "Workspace Access", "Report Access", "User Management", "Delete Remarks", "Team Performance", "Founder Dashboard", "Instagram Creator View Access", "Instagram Creator Edit Access", "Instagram Creator Decision Access", "Instagram Creator Approach Access", "Instagram Creator Negotiation Access", "Instagram Creator Execution Access", "Instagram Creator Payment Access", "Status", "Last Login", "Actions"];
       const previousScrollLeft = usersPanel.scrollLeft;
       const activeCount = employees.filter(employee => employee.is_active).length;
       usersTotalCount.textContent = String(employees.length);
@@ -484,9 +498,14 @@
           <td class="access-cell" data-label="${labels[13]}">${boolText(e.team_performance_access)}</td><td class="access-cell" data-label="${labels[14]}">${boolText(e.founder_dashboard_access)}</td>
           <td class="access-cell" data-label="${labels[15]}">${boolText(e.instagram_creator_view_access !== undefined ? e.instagram_creator_view_access : e.instagram_creator_access)}</td>
           <td class="access-cell" data-label="${labels[16]}">${boolText(e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access)}</td>
-          <td class="access-cell" data-label="${labels[17]}">${e.is_active ? '<span class="badge">Active</span>' : '<span class="badge off">Inactive</span>'}</td>
-          <td data-label="${labels[18]}">${formatDate(e.last_login_at)}</td>
-          <td data-label="${labels[19]}"><div class="actions">
+          <td class="access-cell" data-label="${labels[17]}">${boolText(e.instagram_creator_decision_access !== undefined ? e.instagram_creator_decision_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access))}</td>
+          <td class="access-cell" data-label="${labels[18]}">${boolText(e.instagram_creator_approach_access !== undefined ? e.instagram_creator_approach_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access))}</td>
+          <td class="access-cell" data-label="${labels[19]}">${boolText(e.instagram_creator_negotiation_access !== undefined ? e.instagram_creator_negotiation_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access))}</td>
+          <td class="access-cell" data-label="${labels[20]}">${boolText(e.instagram_creator_execution_access !== undefined ? e.instagram_creator_execution_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access))}</td>
+          <td class="access-cell" data-label="${labels[21]}">${boolText(e.instagram_creator_payment_access !== undefined ? e.instagram_creator_payment_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access))}</td>
+          <td class="access-cell" data-label="${labels[22]}">${e.is_active ? '<span class="badge">Active</span>' : '<span class="badge off">Inactive</span>'}</td>
+          <td data-label="${labels[23]}">${formatDate(e.last_login_at)}</td>
+          <td data-label="${labels[24]}"><div class="actions">
             <button class="secondary" onclick="openEdit('${e.id}')">Edit</button>
             <button class="secondary" onclick="openReset('${e.id}')">Reset Password</button>
             <button class="${e.is_active ? 'danger' : ''}" onclick="toggleActive('${e.id}', ${!e.is_active})">${e.is_active ? 'Deactivate' : 'Activate'}</button>
@@ -547,6 +566,11 @@
         founder_dashboard_access: founderDashboardAccess.value === "true",
         instagram_creator_view_access: instagramCreatorViewAccess.value === "true",
         instagram_creator_edit_access: instagramCreatorEditAccess.value === "true",
+        instagram_creator_decision_access: instagramCreatorDecisionAccess.value === "true",
+        instagram_creator_approach_access: instagramCreatorApproachAccess.value === "true",
+        instagram_creator_negotiation_access: instagramCreatorNegotiationAccess.value === "true",
+        instagram_creator_execution_access: instagramCreatorExecutionAccess.value === "true",
+        instagram_creator_payment_access: instagramCreatorPaymentAccess.value === "true",
         is_active: isActive.value === "true"
       };
       if (includePassword) payload.password = employeePassword.value;
@@ -596,6 +620,11 @@
       founderDashboardAccess.value = String(e.founder_dashboard_access);
       instagramCreatorViewAccess.value = String(e.instagram_creator_view_access !== undefined ? e.instagram_creator_view_access : e.instagram_creator_access);
       instagramCreatorEditAccess.value = String(e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access);
+      instagramCreatorDecisionAccess.value = String(e.instagram_creator_decision_access !== undefined ? e.instagram_creator_decision_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access));
+      instagramCreatorApproachAccess.value = String(e.instagram_creator_approach_access !== undefined ? e.instagram_creator_approach_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access));
+      instagramCreatorNegotiationAccess.value = String(e.instagram_creator_negotiation_access !== undefined ? e.instagram_creator_negotiation_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access));
+      instagramCreatorExecutionAccess.value = String(e.instagram_creator_execution_access !== undefined ? e.instagram_creator_execution_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access));
+      instagramCreatorPaymentAccess.value = String(e.instagram_creator_payment_access !== undefined ? e.instagram_creator_payment_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access));
       syncCreatorPermissionUI();
       isActive.value = String(e.is_active);
       dialogTitle.textContent = "Edit Employee";

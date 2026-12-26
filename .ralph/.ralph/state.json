@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "phase": "planned",
+  "currentTask": "T001",
+  "lastStatus": "planned 6 task(s)",
+  "retryCount": 0,
+  "nextAction": "start task T001: `ralph init` creates a working project scaffold",
+  "loopSession": {
+    "active": true,
+    "enteredAt": "2026-12-18T10:25:51.665Z",
+    "lastRoutedAt": null,
+    "lastPromptHash": null,
+    "lastStage": null,
+    "lastDecisionReason": null,
+    "lastTaskId": "T001",
+    "routingMode": "full"
+  },
+  "lastFailureKind": null,
+  "lastFailureSummary": null,
+  "updatedAt": "2026-12-18T10:25:51.665Z"
+}

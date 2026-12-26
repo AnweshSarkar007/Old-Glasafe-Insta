@@ -1818,7 +1818,7 @@
   </div>
 </div>
 
-<script src="./js/premium-ux.js?v=20261218"></script>
+<script src="./js/premium-ux.js?v=20261207"></script>
 <script src="./js/helpers.js?v=20260909"></script>
 <script>
   const { escapeHtml, debounce, meetsSearchThreshold } = window.WorkspaceUtils;
@@ -2411,7 +2411,7 @@
       PremiumUX.setSectionLoading(orderList, false);
       updatePaginationControls();
       orderList.innerHTML = `<div class="error-state-card">${escapeHtml(err.message)}</div>`;
-      orderList.innerHTML = `<div class="history-empty">Error: ${escapeHtml(err.message)}</div>`;
+      orderList.innerHTML = `<div class="history-empty">âŒ ${escapeHtml(err.message)}</div>`;
     } finally {
       if (loadRowsAbortController === abortController) {
         loadRowsAbortController = null;
@@ -2779,7 +2779,7 @@
       currentJourneyRows = result.journey || [];
       renderHistory(result.data || []);
     } catch (err) {
-      historyList.innerHTML = `<div class="history-empty">Error: ${escapeHtml(err.message)}</div>`;
+      historyList.innerHTML = `<div class="history-empty">âŒ ${escapeHtml(err.message)}</div>`;
     }
   }
 

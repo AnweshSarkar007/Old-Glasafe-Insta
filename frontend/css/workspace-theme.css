@@ -380,6 +380,10 @@ body .menu-panel a:hover {
   outline-offset: -2px;
 }
 
+@view-transition {
+  navigation: auto;
+}
+
 body .app-nav {
   position: sticky;
   top: 0;
@@ -477,6 +481,13 @@ body .app-nav__links a[aria-current="page"] {
   background: var(--ui-primary);
   color: #fff;
   border-color: transparent;
+  view-transition-name: active-portal-link;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .app-nav__links a {
+    transition: none;
+  }
 }
 
 body .app-nav__links a.app-nav__influencer-tab.active,

@@ -1,19 +1,27 @@
 #!/usr/bin/env node
 
 // One-time operator import for the legacy creator CSV.
-// It remains available as a dry-run validator; commits are disabled because
-// this CSV shape targets the retired legacy campaign table.
+// Default mode is dry-run. Use --commit to write to Supabase.
 
 const fs = require("node:fs");
 const path = require("node:path");
 const csv = require("csv-parser");
-const { normalizeInstagramUsername } = require("../services/influencerCore");
+const dotenv = require("dotenv");
+const { createClient } = require("@supabase/supabase-js");
+
+const projectRoot = path.join(__dirname, "..", "..");
+dotenv.config({
+  path: fs.existsSync(path.join(projectRoot, ".env"))
+    ? path.join(projectRoot, ".env")
+    : path.join(__dirname, "..", ".env")
+});
 
 const DEFAULT_INPUT = "C:\\Users\\anwes\\Downloads\\Influencer Followup History - influencer_import_template.csv";
 const ASSIGNED_TEAM_MEMBER_ID = "6b459695-2df0-4271-b8d7-61de68550860";
+const BATCH_SIZE = 25;
 
 function usage() {
-  console.log(`Usage:\n  node scripts/import-influencer-csv.js [--file <csv>]\n\nValidates and prints a dry-run summary. Database commits are disabled; create profiles and work through the normalized Creator workspace.`);
+  console.log(`Usage:\n  node scripts/import-influencer-csv.js [--file <csv>] [--commit]\n\nDefault mode validates and prints a dry-run summary. --commit writes to Supabase.`);
 }
 
 function parseArgs(argv) {
@@ -156,10 +164,8 @@ function buildFirstQuote(row, rowNumber) {
 }
 
 function mapRow(row, rowNumber, review) {
-  let username;
-  try { username = normalizeInstagramUsername(text(row.instagram_username) || text(row.instagram_profile_url)); }
-  catch { username = null; }
-  if (!username) {
+  const username = text(row.instagram_username)?.replace(/^@/, "").toLowerCase();
+  if (!username || !/^[a-z0-9._]{1,30}$/.test(username)) {
     throw new Error(`CSV row ${rowNumber}: invalid instagram_username`);
   }
 
@@ -169,12 +175,6 @@ function mapRow(row, rowNumber, review) {
     try { parsed = new URL(profileUrl); } catch { throw new Error(`CSV row ${rowNumber}: invalid instagram_profile_url`); }
     if (parsed.protocol !== "https:" || !["instagram.com", "www.instagram.com"].includes(parsed.hostname)) {
       throw new Error(`CSV row ${rowNumber}: instagram_profile_url must be an HTTPS instagram.com URL`);
-    }
-    let profileHandle;
-    try { profileHandle = normalizeInstagramUsername(profileUrl); }
-    catch { profileHandle = null; }
-    if (!profileHandle || profileHandle !== username) {
-      throw new Error(`CSV row ${rowNumber}: instagram_profile_url does not match instagram_username`);
     }
   }
 
@@ -242,27 +242,15 @@ function readCsv(filePath) {
   });
 }
 
-function duplicateInstagramUsernames(rows) {
-  const rowsByUsername = new Map();
-  rows.forEach((row, index) => {
-    const username = normalizeInstagramUsername(row.instagram_username);
-    rowsByUsername.set(username, [...(rowsByUsername.get(username) || []), index + 2]);
-  });
-  return [...rowsByUsername].filter(([, rowNumbers]) => rowNumbers.length > 1)
-    .map(([username, rowNumbers]) => ({ username, rowNumbers }));
-}
-
 async function main() {
   const args = parseArgs(process.argv);
-  if (args.commit) {
-    throw new Error("CSV commits are disabled because this importer writes to the retired legacy table. Use the normalized Creator workspace.");
-  }
   if (!fs.existsSync(args.file)) throw new Error(`CSV file not found: ${args.file}`);
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Supabase environment variables are missing");
+
   const sourceRows = await readCsv(args.file);
   const review = [];
   const mapped = sourceRows.map((row, index) => mapRow(row, index + 2, review));
   const usernames = new Set(mapped.map(row => row.instagram_username));
-  const duplicateRows = duplicateInstagramUsernames(mapped);
 
   console.log(JSON.stringify({
     mode: args.commit ? "commit" : "dry-run",
@@ -270,7 +258,6 @@ async function main() {
     rows: mapped.length,
     unique_usernames: usernames.size,
     repeat_rows: mapped.length - usernames.size,
-    duplicate_usernames: duplicateRows,
     product_review_items: review.length,
     blank_execution_products: mapped.filter(row => row.execution_products.length === 0).length,
     blank_execution_dates: mapped.filter(row => !row.execution_date).length,
@@ -284,17 +271,47 @@ async function main() {
     if (review.length > 20) console.log(`  ... ${review.length - 20} more`);
   }
   if (!args.commit) return;
-  if (duplicateRows.length) {
-    throw new Error(`CSV contains duplicate Instagram usernames: ${duplicateRows.map(item => `@${item.username} (rows ${item.rowNumbers.join(", ")})`).join("; ")}`);
+
+  const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const countResult = await db.from("influencers").select("id", { count: "exact", head: true });
+  if (countResult.error) throw countResult.error;
+  if ((countResult.count || 0) !== 0) {
+    throw new Error(`Refusing to import: influencers already contains ${countResult.count} rows. This importer is guarded for the empty-table import.`);
   }
 
+  const assignee = await db.from("employee_users").select("id, employee_name, is_active").eq("id", ASSIGNED_TEAM_MEMBER_ID).maybeSingle();
+  if (assignee.error) throw assignee.error;
+  if (!assignee.data || !assignee.data.is_active) throw new Error("Assigned employee UUID is not an active employee");
+
+  const insertedIds = [];
+  try {
+    for (let offset = 0; offset < mapped.length; offset += BATCH_SIZE) {
+      const batch = mapped.slice(offset, offset + BATCH_SIZE);
+      const result = await db.from("influencers").insert(batch).select("id, instagram_username");
+      if (result.error) throw result.error;
+      insertedIds.push(...(result.data || []).map(row => row.id));
+      console.log(`Inserted ${Math.min(offset + batch.length, mapped.length)} / ${mapped.length}`);
+    }
+  } catch (error) {
+    if (insertedIds.length) {
+      const cleanup = await db.from("influencers").delete().in("id", insertedIds);
+      if (cleanup.error) console.error(`Cleanup failed after import error: ${cleanup.error.message}`);
+    }
+    throw error;
+  }
+
+  const verify = await db.from("influencers").select("id, instagram_username, assigned_team_member_id", { count: "exact" });
+  if (verify.error) throw verify.error;
+  const importedIds = new Set(insertedIds);
+  const verifiedRows = (verify.data || []).filter(row => importedIds.has(row.id));
+  const assignmentMismatch = verifiedRows.filter(row => row.assigned_team_member_id !== ASSIGNED_TEAM_MEMBER_ID);
+  if (verifiedRows.length !== mapped.length || assignmentMismatch.length) {
+    throw new Error(`Verification failed: expected ${mapped.length} inserted rows, found ${verifiedRows.length}; assignment mismatches: ${assignmentMismatch.length}`);
+  }
+  console.log(JSON.stringify({ imported: verifiedRows.length, verified: true, followups_created: 0 }, null, 2));
 }
 
-if (require.main === module) {
-  main().catch(error => {
-    console.error(`Import failed: ${error.message}`);
-    process.exitCode = 1;
-  });
-}
-
-module.exports = { mapRow, duplicateInstagramUsernames };
+main().catch(error => {
+  console.error(`Import failed: ${error.message}`);
+  process.exitCode = 1;
+});

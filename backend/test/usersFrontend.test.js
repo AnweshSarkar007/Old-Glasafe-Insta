@@ -25,7 +25,8 @@ test("Users page keeps the employee management contract while using the redesign
     "uploadAccess", "ndrOfdRtoAccess", "opsWorkspaceAccess", "codWorkspaceAccess", "abcWorkspaceAccess", "csWorkspaceAccess",
     "codReportAccess", "abcReportAccess", "opsReportAccess", "ofdNdrRtoReportAccess", "userManagementAccess",
     "remarkDeleteAccess", "teamPerformanceAccess", "founderDashboardAccess", "instagramCreatorViewAccess",
-    "instagramCreatorEditAccess", "isActive",
+    "instagramCreatorEditAccess", "instagramCreatorDecisionAccess", "instagramCreatorApproachAccess",
+    "instagramCreatorNegotiationAccess", "instagramCreatorExecutionAccess", "instagramCreatorPaymentAccess", "isActive",
     "formError", "passwordDialog", "passwordForm", "passwordEmployeeId", "newPassword", "confirmNewPassword", "passwordError"
   ];
   for (const id of requiredIds) assert.ok(document.getElementById(id), `missing Users page control: ${id}`);

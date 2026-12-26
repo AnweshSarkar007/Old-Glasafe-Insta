@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "phase": "planned",
+  "currentTask": null,
+  "lastStatus": "planned 0 task(s)",
+  "retryCount": 0,
+  "nextAction": "no tasks generated ??revise .ralph/prd.md and re-run `orc plan`",
+  "loopSession": {
+    "active": true,
+    "enteredAt": "2026-12-18T09:56:53.495Z",
+    "lastRoutedAt": null,
+    "lastPromptHash": null,
+    "lastStage": null,
+    "lastDecisionReason": null,
+    "lastTaskId": null,
+    "routingMode": "full"
+  },
+  "lastFailureKind": null,
+  "lastFailureSummary": null,
+  "updatedAt": "2026-12-18T10:35:01.079Z"
+}

@@ -5,7 +5,7 @@
 begin;
 
 alter table public.employee_users
-  add column if not exists gla_task_role text not null default 'EMPLOYEE',
+  add column if not exists gla_task_role text,
   add column if not exists gla_task_categories text[] not null default '{}',
   add column if not exists gla_task_display_name text;
 
@@ -14,7 +14,7 @@ alter table public.employee_users add constraint employee_users_gla_task_role_ch
   check (gla_task_role in ('EMPLOYEE', 'MANAGER', 'ADMIN'));
 alter table public.employee_users drop constraint if exists employee_users_gla_task_categories_check;
 alter table public.employee_users add constraint employee_users_gla_task_categories_check
-  check (gla_task_categories <@ array['E-Commerce','Performance','Socials','Operations','Technology']::text[]);
+  check (gla_task_categories <@ array['E-Commerce','Performance','Socials','Operations','Technology','Founders Office']::text[]);
 
 create table if not exists public.gla_task_manager_memberships (
   id uuid primary key default gen_random_uuid(),
@@ -46,12 +46,12 @@ create table if not exists public.gla_tasks (
   approver_id uuid references public.employee_users(id),
   assignment_membership_id uuid references public.gla_task_manager_memberships(id),
   category text check (category is null or category in ('E-Commerce','Performance','Socials','Operations','Technology')),
-  task_name text not null check (length(trim(task_name)) between 1 and 500),
+  task_name text not null check (length(trim(task_name)) between 1 and 50),
   task_link text,
   submission_deadline timestamptz,
   original_deadline_at timestamptz,
-  time_needed_minutes integer check (time_needed_minutes is null or time_needed_minutes > 0),
-  original_time_needed_minutes integer check (original_time_needed_minutes is null or original_time_needed_minutes > 0),
+  time_needed_minutes integer check (time_needed_minutes is null or time_needed_minutes between 1 and 7200),
+  original_time_needed_minutes integer check (original_time_needed_minutes is null or original_time_needed_minutes between 1 and 7200),
   status text not null default 'not_started' check (status in ('not_started','in_progress','waiting_approval','needs_changes','completed','cancelled')),
   submitted_at timestamptz,
   completed_at timestamptz,
@@ -88,7 +88,14 @@ create table if not exists public.gla_task_submissions (
   id uuid primary key default gen_random_uuid(),
   task_id uuid not null references public.gla_tasks(id),
   version integer not null check (version > 0),
-  execution_link text not null,
+  execution_link text,
+  proof_text text,
+  proof_links jsonb not null default '[]'::jsonb,
+  attachment_path text,
+  attachment_name text,
+  attachment_content_type text,
+  attachment_size bigint,
+  deadline_at_submission timestamptz,
   request_id uuid not null,
   submitted_by uuid not null references public.employee_users(id),
   submitted_at timestamptz not null default now(),
@@ -100,6 +107,13 @@ create table if not exists public.gla_task_submissions (
   unique (task_id, version),
   unique (task_id, request_id)
 );
+alter table public.gla_task_submissions alter column execution_link drop not null;
+alter table public.gla_task_submissions add column if not exists proof_text text;
+alter table public.gla_task_submissions add column if not exists proof_links jsonb not null default '[]'::jsonb;
+alter table public.gla_task_submissions add column if not exists attachment_path text;
+alter table public.gla_task_submissions add column if not exists attachment_name text;
+alter table public.gla_task_submissions add column if not exists attachment_content_type text;
+alter table public.gla_task_submissions add column if not exists attachment_size bigint;
 create index if not exists gla_task_submissions_review_idx
   on public.gla_task_submissions (reviewed_by, decision, submitted_at desc);
 
@@ -150,11 +164,18 @@ grant select on public.gla_task_manager_memberships, public.gla_tasks,
   public.gla_task_time_sessions, public.gla_task_submissions, public.gla_task_events, public.gla_task_notifications
   to service_role;
 
--- The current account is identified by email plus the verified employee UUID.
--- This is a protected GlaTask role; the application never accepts it in profile edits.
-update public.employee_users
-set gla_task_role = 'ADMIN', gla_task_display_name = 'Anshul Choukhany'
-where id = '7c78167a-0f1d-493a-abdc-d103eacfbb2d'
-  and lower(email) = 'anshul@glasafe.com';
+-- Bootstrap the primary database-configured Admin and record the bootstrap.
+do $$
+declare v_user public.employee_users%rowtype;
+begin
+  select * into v_user from public.employee_users
+  where id='7c78167a-0f1d-493a-abdc-d103eacfbb2d' and lower(email)='anshul@glasafe.com' for update;
+  if found and (v_user.gla_task_role is distinct from 'ADMIN' or v_user.gla_task_display_name is distinct from 'Anshul Choukhany') then
+    update public.employee_users set gla_task_role='ADMIN',gla_task_categories='{}',gla_task_display_name='Anshul Choukhany' where id=v_user.id;
+    insert into public.gla_task_events(subject_type,subject_id,actor_id,event_type,reason,details)
+    values('employee',v_user.id,v_user.id,'admin_config_role_bootstrap','Bootstrap the verified primary GlaTask Admin before the audited configuration RPC is available',jsonb_build_object('before',jsonb_build_object('role',v_user.gla_task_role,'display_name',v_user.gla_task_display_name),'after',jsonb_build_object('role','ADMIN','display_name','Anshul Choukhany')));
+  end if;
+end;
+$$;
 
 commit;

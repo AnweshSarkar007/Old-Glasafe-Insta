@@ -96,27 +96,21 @@
   // (falling back to an error object on invalid JSON), and throws on a
   // non-2xx response or an explicit { success: false } payload.
   async function apiJson(pathname, options = {}) {
-    const { headers: suppliedHeaders = {}, ...fetchOptions } = options;
-    const sendsFormData = typeof FormData !== "undefined" && fetchOptions.body instanceof FormData;
     const response = await apiFetch(pathname, {
-      ...fetchOptions,
-      headers: { ...(sendsFormData ? {} : { "Content-Type": "application/json" }), ...suppliedHeaders }
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options
     });
     const text = await response.text();
     let data = {};
     try {
       data = text ? JSON.parse(text) : {};
     } catch {
-      const unexpectedHtml = /^\s*</.test(text);
-      data = { success: false, error: unexpectedHtml
-        ? `The server returned an unexpected response (${response.status}). Please try again.`
-        : text || "Invalid server response" };
+      data = { success: false, error: text || "Invalid server response" };
     }
     if (!response.ok || data.success === false) {
       const message = data.error || `Request failed (${response.status})`;
       const error = new Error(message);
       error.status = response.status;
-      error.code = data.code || null;
       throw error;
     }
     return data;

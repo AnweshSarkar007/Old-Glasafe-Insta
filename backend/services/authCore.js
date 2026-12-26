@@ -29,6 +29,9 @@ function safeUser(row) {
   const creatorEditAccess = Object.hasOwn(row, "instagram_creator_edit_access")
     ? row.instagram_creator_edit_access === true
     : row.instagram_creator_access === true;
+  const creatorStageAccess = (column) => Object.hasOwn(row, column)
+    ? row[column] === true
+    : creatorEditAccess;
   return {
     id: row.id,
     employeeName: row.employee_name || "",
@@ -52,13 +55,13 @@ function safeUser(row) {
     // Admins retain page visibility, while Creator writes remain explicit.
     // The legacy flag remains a compatibility fallback during rollout.
     instagramCreatorViewAccess: isAdmin || creatorViewAccess || creatorEditAccess,
-    instagramCreatorEditAccess: isAdmin || creatorEditAccess,
-    instagramCreatorAccess: isAdmin || creatorEditAccess,
-    instagramCreatorDecisionAccess: isAdmin || creatorEditAccess,
-    instagramCreatorApproachAccess: isAdmin || creatorEditAccess,
-    instagramCreatorNegotiationAccess: isAdmin || creatorEditAccess,
-    instagramCreatorExecutionAccess: isAdmin || creatorEditAccess,
-    instagramCreatorPaymentAccess: isAdmin || creatorEditAccess,
+    instagramCreatorEditAccess: creatorEditAccess,
+    instagramCreatorAccess: creatorEditAccess,
+    instagramCreatorDecisionAccess: creatorStageAccess("instagram_creator_decision_access"),
+    instagramCreatorApproachAccess: creatorStageAccess("instagram_creator_approach_access"),
+    instagramCreatorNegotiationAccess: creatorStageAccess("instagram_creator_negotiation_access"),
+    instagramCreatorExecutionAccess: creatorStageAccess("instagram_creator_execution_access"),
+    instagramCreatorPaymentAccess: creatorStageAccess("instagram_creator_payment_access"),
     isActive: row.is_active === true,
     codReportTags: Array.isArray(row.cod_report_tags) ? row.cod_report_tags : [],
     abcReportTags: Array.isArray(row.abc_report_tags) ? row.abc_report_tags : [],
@@ -81,6 +84,18 @@ async function loadEmployeeById(id) {
   return data;
 }
 
+async function loadGlaTaskEmployeeById(id) {
+  const columns = `${EMPLOYEE_SELECT_COLUMNS}, gla_task_role, gla_task_categories, gla_task_display_name`;
+  const { data, error } = await supabase
+    .from("employee_users")
+    .select(columns)
+    .eq("id", id)
+    .single();
+
+  if (error || !data || data.is_active !== true) return null;
+  return data;
+}
+
 module.exports = {
   AUTH_COOKIE_NAME,
   SESSION_MAX_AGE,
@@ -89,5 +104,6 @@ module.exports = {
   getJwtSecret,
   safeUser,
   loadEmployeeById,
+  loadGlaTaskEmployeeById,
   supabase
 };

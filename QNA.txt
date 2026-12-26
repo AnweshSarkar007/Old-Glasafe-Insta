@@ -1,0 +1,203 @@
+
+
+1. A02/J02 — Who creates and activates manager–employee–category links: does a Manager’s selection activate immediately, create a request for GlaTask Admin approval, or can only the GlaTask Admin select/activate? Also, who is the primary GlaTask Admin and who is the backup?
+manager–employee–category is already in the database, no need to create, when needed I will add directly in database. All managers are already mentioned in DB. Glasafe admin is Anshul Choukhany and rest the tech guys they are also admin
+
+2. A03/A04 — Are “Abhishek” and “Abhisek” the same person? Which reviewed mapping should be authoritative for active manager/category links, including Video Editor, and confirm Pragna’s and Utsav’s two-manager links?
+Yes both of them are same person, I have already gave the reviewed mapping in DB, Pragna will be under Subhadeep, Trishita and Abhisekh. Utsav will be under Subhadeep and Trishita
+ 
+3. B01/B04 — For an employee with no manager, which self-assignment categories are allowed? If Anshul is unavailable, should manager self-assignment be blocked or use a named backup reviewer?
+There will always be employee with manager, no employee exists without manager. If anshul is available, manager can self assign with/without Anshul permission
+
+4. A06/E01/E05 — Should Admin’s To Approve show every pending item read-only, or only items assigned to Admin? May Admin ever decide a submission assigned to another reviewer?
+Only those which are assighned to admin. Admin can view but he will not be the deciding factor
+
+5. B02/C03/C04/G02/J03.04 — For self-assigned work, the selected category’s manager is notified and may see “work details,” while C04/G02 restrict details and J03.04 says managers see all information but lists private fields. Exactly what can an uninvolved but linked manager see: summary only, task brief/link, submissions/proofs/comments/history, or actual time/efficiency? Please distinguish linked manager, outside manager, giver, reviewer and Admin.
+A manager linked to the employee can see a task summary in an authorized team view. The summary includes the task name, category, giver, worker, deadline, estimate, status and whether it was submitted on time.
+An uninvolved linked manager cannot see the task brief or link, submissions or proofs, comments, or task history. They also cannot see actual working time, timer sessions, worker breakdown or efficiency. A copied task ID does not grant access.
+An outside manager cannot see the task in team views or open its details.
+The giver and current worker can open task details, including the brief or link, submissions, proofs, feedback, comments and history. The original task-giving manager and GlaTask Admin can also see actual time, sessions, worker breakdown and completed-task efficiency. The worker can see whether the timer is running or paused for task controls, but not elapsed time, session duration or efficiency.
+A reviewer can open the task and see submission links, timestamps, attempts and feedback, but cannot see actual time, sessions, worker breakdown or efficiency. Admin can see company-wide task details and performance data.
+For self-assigned work, the selected category’s manager receives a notification. Unless that manager is also the giver, worker or reviewer, they are an uninvolved linked manager: they see the summary only, not full work details or performance data.
+This interpretation follows C03, C04 and G02 and matches the current access checks in the code. B02’s phrase “see the work details” conflicts with those rules; if summary-only access is intended, that phrase should be clarified.
+
+6. B05/E04 — For Admin and Tech assignments, which categories/recipients can each assign to, who is the reviewer by default, and must a selected manager be linked to the worker/category? When an assigned manager transfers work across category, who may change worker/category/reviewer and what link is required?
+For tech there need not be a manager and will be directly handled by Anshul Choukhany, When work is transferred, the one who transfers will be the one who can change worker/category/reviewer.
+
+7. B07/J03.08 — What is the task-name character limit, estimate maximum in minutes, and duplicate-title rule: exact same title for the same worker, or “similar” titles too? If similar, how is similarity determined? Also, are any domains or file types prohibited for task links under B08?
+task-name character limit is 50,  estimate maximum in minutes 5 days converted into minutes, exact same title for the same worker will cause in duplicacy which should be prompted to change
+
+
+8. C01/C02/H03 — Should Overdue and Waiting for Approval appear only in My Tasks, or also in Assigned by Me? Are the listed status tabs retained, or should My Tasks be an unfiltered list? What ordering wins: nearest/overdue deadline first, or highest estimated minutes first?
+- Overdue and Waiting for Approval: Show both in My Tasks and Assigned by Me. Workers need to track their own deadlines and submissions; givers need to track overdue work and pending reviews.
+- Tabs: Keep the listed status tabs in both views. The tabs make it easier to find work without hiding tasks from the overall workflow.
+- Ordering: Sort by deadline, earliest first. Put overdue tasks ahead of tasks due today, then upcoming tasks by nearest deadline. Use estimated minutes as a secondary sort only when deadlines match.
+
+9. D02/J03.01 — When a worker starts Task Y while X is running, should the server pause X and start Y automatically, or block Y and leave X running? Confirm whether different workers may run timers simultaneously.
+I recommend blocking Task Y and leaving Task X running. Show a clear message asking the worker to pause X before starting Y. That avoids silently changing a timer and keeps the recorded work history predictable.
+Different workers may run timers simultaneously. Enforce the one-running-task limit per worker, not across the whole team or company.
+
+10. D03/J01.03/J03.15 — Exactly when should a running session pause: logout, IST midnight/overnight, inactivity, or only an explicit Pause? Browser close or network loss should preserve an active session per J03.15; should reconnect show it still running? What status label should a manager see while paused: Paused or In Progress?
+I recommend that a session pauses only when the worker explicitly selects Pause, submits the task, or an authorized reassignment or closure ends the work. Logout, browser close, network loss, inactivity, and IST midnight should not pause it automatically. On reconnect, show the session as still running, with its original start time preserved. The worker can then resume viewing or pause it. This follows J03.15 and avoids silently changing recorded time.
+For managers, keep the task status In Progress and show the timer state separately as Paused or Running. “Paused” describes the session; “In Progress” describes the task’s workflow status.
+
+
+11. D05/B08/J03.05 — Is a valid execution link mandatory, or may text, multiple links, or uploads replace it? Can proof be blank? Which proof forms enable Submit, and which must the server accept?
+No valid link not necessary, text, multiple links or uploads can definetly replace that, Proof cannot be blank. The Submit button should enable when at least one proof item is present and locally valid. The server must enforce the same rules independently: reject an empty proof, invalid URLs, invalid or oversized uploads, or a submission without a recorded session. Client-side button state alone is not sufficient.
+There is a gap between that recommendation and the current implementation: the form and server accept only one execution link. Supporting text, multiple links, or uploads requires a deliberate implementation change, including defining upload limits and storage. The PRD’s D05 owner note says “anyone of them works,” but does not specify those validation details.
+
+12. C06/E03/H04/J03.11/J03.14 — For punctuality after rework, compare first or final submission, and against original or revised deadline? If a submission is late and reviewer differs from manager, who sets the revised deadline? Does rework keep accumulating on the same timer/estimate, and may only the manager change its deadline?
+- Punctuality: Judge the task by the first valid submission against the original deadline. A later rework submission does not erase whether the worker submitted on time. Show each attempt’s timestamp and whether it met its applicable deadline.
+- Revised deadline: If the first submission was late, the task giver sets a revised deadline when requesting changes. If the reviewer is not the giver, they should request or recommend a deadline change; the giver confirms it. An Admin may override.
+- Rework time: Keep rework on the same task and accumulate it in the same timer history. Keep the original estimate for efficiency calculations; don’t reset the timer or estimate on each attempt.
+- Deadline permissions: Only the task giver or Admin may change the deadline. If the reviewer is also the giver, they can set it while requesting changes.
+
+
+13. E02/G02/G04/J01 — The approval note says “Your efficiency is XY%,” but Employees and delegated reviewers are barred from efficiency. Who sees efficiency in the approval message: only task-giving manager/GlaTask Admin, or also the worker/reviewer? What should other recipients see instead?
+Employees can see completed efficiency data for their own team members, so they can compare team performance.
+For the approval message, show efficiency only after approval or automatic completion. The worker, reviewer, task giver and Admin can see the completed efficiency. Other employees can see it in Team Workload only when the worker is on their team. Employees outside that team cannot see it.
+Keep live timers and session history restricted to the original task-giving manager and Admin. The efficiency comparison can show each team member’s completed-task percentage without exposing their detailed time records.
+
+
+14. F01/F02/J03.03 — Who may edit title, brief, estimate, deadline and category at each task stage (including Needs Changes and waiting review)? The proposal says category is Admin-only but the answer says managers “can edit all.” Also, workers cannot file change requests, while J03.03 offers “You may request a change”; should workers have a formal request action or no request option?
+“manager” as the task-giving manager, not any manager linked to the worker. The giver owns the assignment; a reviewer who did not give the task can review it but cannot change its plan.
+For title, brief, estimate and deadline:
+- Not Started or In Progress: The task-giving manager may edit them. Admin may also edit them.
+- Waiting for Approval: Freeze them while the submission is under review. If changes are needed, the reviewer requests changes with feedback; the task returns to Needs Changes before the plan is edited.
+- Needs Changes: The task-giving manager may edit them for the next attempt. Admin may view the task but should not edit it, matching the recorded owner answer.
+- Completed or Cancelled: Read-only, including for the task giver and Admin.
+For category, make it Admin-only at every stage when editing is allowed. That follows F01’s explicit category rule and avoids the conflict with “manager can edit all.”
+For worker requests, I recommend no formal change or cancellation request action, consistent with F02’s owner answer. Workers can comment to explain what they need, but the comment must not change the task or count as an approval request. Remove “You may request a change” from the deadline/estimate error message; say “Only the task-giving manager or GlaTask Admin can modify this information.” The worker can then contact the giver through comments or the existing communication channel.
+
+15. F04/A05/B05/E04 — Who may reassign: original giver, any linked manager, assigned manager, or Admin? Which replacement workers/categories qualify? During reassignment, does a pending submission stay pending, become superseded, or return to work; who becomes reviewer?
+I recommend that only the original task giver or GlaTask Admin may reassign a task. A manager’s link to the worker, or their role as reviewer, should not by itself grant reassignment rights.
+A replacement should be an active employee who is eligible for the task’s category. Keep the task’s category unchanged during reassignment; if the category must change, require Admin to edit it separately. This avoids moving work into a team the new worker is not part of.
+For a task waiting for review, reassignment should withdraw and supersede the pending submission, not leave it pending or count it as approved. Preserve its proof and review history, record who reassigned it and why, then return the task to Not Started for the new worker. The new worker starts with no recorded time; the previous worker’s time and submissions remain in history.
+Set the reviewer to the task-giving manager, unless the giver is also the new worker. In that self-assignment case, use the established self-work completion path with no reviewer. Admin may choose a different eligible reviewer when assigning or reassigning.
+
+
+16. F05/A05 — Who can cancel self-work and manager-given work? Does “that manager” mean original giver or any linked manager? What happens to pending submissions, reminders, comments and notifications on cancellation?
+I recommend that only the original task giver or GlaTask Admin may cancel a task. “That manager” should mean the original giver, not any manager linked to the worker or assigned as reviewer.
+Cancellation should stop any running timer, remove the task from active work and approval queues, and stop future due or overdue reminders. Keep the task, comments, submissions, proof and review history available as read-only records; mark any pending submission as withdrawn by cancellation rather than deleting it.
+Send a cancellation notification to the current worker and, if a submission was pending, the designated reviewer. Record who cancelled the task and when. Do not send further assignment, rework, approval or deadline reminders for it.
+
+17. F06/E06/J03.09 — Are completed/cancelled tasks immutable for everyone, or may GlaTask Admin reopen them with a reason? If reopening is allowed, which status, worker, reviewer and deadline apply, and how are prior completion/reporting numbers retained?
+I recommend allowing a GlaTask Admin to reopen a completed task with a required reason, but keeping cancelled tasks immutable. This gives Admin a controlled way to correct a task that was closed prematurely without reviving work that was explicitly cancelled.
+On reopening a completed task:
+- Set it to Needs Changes, keep the current worker, and return it to the original designated reviewer. Admin may select a replacement reviewer if the original reviewer is unavailable.
+- Require Admin to set a new submission deadline before the worker can resume. Preserve the original deadline in the task history.
+- Preserve the prior approval, submissions, comments, timer sessions and completion event. Mark the earlier completion as superseded in the audit history rather than deleting it.
+- Hide efficiency while the task is open again. When it is approved and completed again, calculate efficiency using the original estimate and all recorded work time, including rework. Keep the earlier completion record available for audit, but count the task only once in current completed-task totals.
+
+
+18. F03/C04/D06/H02 — Who may add/read comments after closure, and can comments ever be edited? Which events (comments, requests, edits, cancellation, reopening, overrides, reassignment/delegation) notify whom, including former participants?
+ Comment permissions
+- Active tasks, including Needs Changes and Waiting for Approval — The current worker, original task giver, designated reviewer and GlaTask Admin can read and add comments.
+- Completed or Cancelled tasks — The same participants can read existing comments, but nobody can add new comments.
+- Editing or deleting comments — Nobody, including Admin, can edit or delete a saved comment. Corrections must be posted as new comments while the task is open.
+- Every comment must display the author's name, date and time.
+- Uninvolved managers and teammates cannot access comments.
+### 2. Notification recipients
+- New comment — Notify the current worker, original task giver and designated reviewer, excluding the commenter.
+- Change or cancellation request — No notification, because workers cannot raise formal requests. They can communicate through comments.
+- Task edits — Notify the current worker, original giver and designated reviewer. Show what changed, including old and new values.
+- Cancellation — Notify the current worker, original giver and designated reviewer. Include the cancellation reason and stop all reminders.
+- Reopening — If Admin reopening is permitted, notify the worker, original giver and designated reviewer with the reason and revised deadline.
+- Admin override — I recommend keeping approval overrides disabled. If an exceptional administrative correction is permitted, notify the affected worker, giver and reviewer.
+- Reassignment — Notify the previous worker, new worker, original giver and affected reviewers. The previous worker should receive confirmation that the task has been reassigned.
+- Review delegation — Notify the previous reviewer, new reviewer, current worker and original task giver.
+- Changes requested — Notify the worker with mandatory feedback and any revised deadline. Notify the original giver if someone else reviewed the task.
+### 3. Former participants
+- Previous workers and reviewers receive one final notification when their responsibility ends.
+- They receive no subsequent comments, edits, reminders or status notifications unless they retain another authorized role.
+- They cannot open private task details through old notifications after losing access.
+- Their previous comments, submissions and activity remain preserved in task history.
+### 4. General notification rules
+- Send only one notification per person per event, even when they hold multiple roles.
+- Do not notify users about their own actions.
+- Admins should not receive every company notification simply because they have Admin access.
+- Notifications remain visible in the bell for five calendar days and remain available in Notification History afterward.
+- Opening an old notification must always respect the user's current access permissions.
+
+
+19. G02/G04/J03.12 — May Employees see an aggregate “everyone’s overall efficiency” while individual/task efficiency stays private, or should all efficiency be limited to the original giver and GlaTask Admin? 
+I answered this already, Should be only visible by the manager and the team in which the person was doing task for.
+
+20. G05 — The answer starts “NO” to including completed/cancelled effort, but items 1–3 explicitly include both. Should completed and cancelled sessions count in effort totals? For sessions crossing the selected date range, count only the overlap inside the range, or the entire session including time after the range ends?
+I recommend including both completed and cancelled tasks in actual effort totals, because employees have already spent time working on them. However, cancelled tasks should be excluded from efficiency calculations and pending workload.
+For sessions crossing the selected date range, count only the time that falls within the selected range, using IST. For example, if a session runs from 11 PM to 1 AM, each day receives one hour of effort.
+This keeps effort reporting accurate and prevents double-counting across date ranges.
+
+21. H01/H02/E04/J01 — Please specify recipients for assignment, submission, rework, approval, delegation, reassignment, cancellation, edits, reopening, override, requests and comments. In particular: assignment alert to worker only or worker+giver; submission to reviewer, giver, or both; approval to worker only or worker+giver? Include self-work, delegated reviews, role overlaps and former participants.
+I recommend the following notification rules:
+- Assignment: Worker only.
+- Submission: Designated reviewer and original task giver.
+- Rework: Worker and original task giver, including reviewer feedback.
+- Approval: Worker and original task giver.
+- Delegation: Previous reviewer, new reviewer, worker and original task giver.
+- Reassignment: Previous worker, new worker, original task giver and affected reviewers.
+- Cancellation: Current worker, original task giver and designated reviewer.
+- Edits: Current worker, original task giver and designated reviewer, showing what changed.
+- Reopening: Worker, original task giver and designated reviewer, including the reason and revised deadline.
+- Override: Keep approval overrides disabled. If permitted later, notify all affected participants.
+- Requests: No formal worker requests, so no separate notifications.
+- Comments: Current worker, original task giver and designated reviewer.
+Self-assigned work: Notify the selected category’s manager when the employee creates and completes the task. Manager self-assigned work follows the normal approval process with Anshul.
+General rules: Never notify someone about their own action. Send only one notification per person per event, even when roles overlap. Former workers and reviewers receive a final reassignment or delegation notification, then stop receiving further updates unless they retain another authorized role. Old notifications must respect current access permissions.
+
+
+22. H03/H04/J01.19 — When exactly do worker due-today and overdue alerts start and repeat, including weekends/Sundays and deadline changes? H04 specifies reviewer reminders after 24 hours, but who resets the cycle after rework when reviewer and manager differ? J01.19 lists an overdue alert even though the Socials task was approved at 2:45 PM before its 5 PM deadline: should that alert be removed or is a different timeline intended?
+I recommend the following rules, using IST for all reminders.
+- Due Today: Notify the worker at 9 AM on the deadline date. If assigned later that day, notify immediately. Send only once.
+- Overdue: Notify the worker and original task giver immediately after the deadline passes, then repeat every working day at 10 AM until submission or cancellation.
+- Weekends: Treat Saturday as a normal working day. Send no reminders on Sundays. Resume applicable reminders on Monday.
+- Deadline changes: Stop reminders associated with the previous deadline and automatically schedule reminders against the revised deadline.
+- Pending approval: Notify the designated reviewer after 24 hours of submission, repeating every 24 hours until a decision is made, skipping Sundays.
+- Rework: Stop reviewer reminders immediately when changes are requested. The task-giving manager controls deadline revisions. Once the worker resubmits, the system automatically restarts the 24-hour reminder cycle for the current designated reviewer, even if they differ from the manager.
+
+
+J01.19: Remove the overdue alert. Since the Socials task was approved at 2:45 PM before its 5 PM deadline, no overdue notification should be generated. A task submitted on time should never become overdue because of reviewer delay.
+I recommend removing the overdue alert from J01.19.
+Punctuality should be determined by the submission time, not the approval time. Once a worker submits on time, all worker deadline and overdue reminders should stop immediately.
+If approval is delayed, only the designated reviewer should receive pending approval reminders after 24 hours. The employee’s punctuality, efficiency and recorded working time must remain unaffected.
+
+
+23. H05 — Should the bell show a rolling five IST calendar dates (Saturday = Tuesday–Saturday), or Monday through Saturday on Saturday as the example says (six dates)?
+I recommend the rolling five-calendar-day window in IST. It is consistent, predictable and simple to implement.
+- Automatically select today and the previous four calendar days, including Sundays.
+- Update the date range every midnight IST.
+- Fetch only the latest 15 notifications initially, with a Load More option.
+- Allow custom date selection only in Notification History.
+For database performance, use a date-range query with an index on recipient ID and notification timestamp. This avoids fetching unnecessary records and keeps the notification bell fast.
+
+
+24. H06/H05 — If an assignment/review arrives while the user is already in that section, should that clear only the sidebar cue and leave the bell item unread until clicked/Mark All, or mark the bell notification read too?
+I recommend clearing only the sidebar cue and keeping the bell notification unread.
+If an assignment or review arrives while the user is already in the relevant section, automatically refresh the list and briefly highlight the new task.
+The bell notification should remain unread until the user explicitly clicks it or selects Mark All as Read. This ensures users don't miss notifications simply because they had that section open.
+
+25. H07 — What is the acceptable refresh delay for My Tasks and other views on reconnect, and which changes must update instantly on connected devices? Does reconnect also require duplicate-alert prevention and clearing prior-account data after account switching?I recommend a manual refresh model with no real-time synchronization.
+- My Tasks: Load whenever the user opens or refreshes the page.
+- Other sections: Load only when the user opens the respective section.
+- Task actions: Update the affected task immediately after a successful action.
+- Notifications: Fetch when the page loads or the user opens the notification bell.
+- Reconnection: No automatic refresh. Users can refresh manually.
+- Timers: Continue calculating elapsed time locally without continuous database requests.
+- Socket.IO: Remove completely, along with automatic polling and periodic browser refreshes.
+- Account switching: Clear all previous account data before loading the new account.
+Keep the backend reminder scheduler running independently every 15 minutes.
+The result: An idle browser generates no routine GlaTask database requests. Changes made by other users become visible upon manual refresh, significantly reducing unnecessary database I/O.
+
+
+26. C05/G05 — What team/workload date-range defaults, sorting and pagination limits are required, beyond the session-range rule in question 20?
+I recommend the following for Team Tasks and Team Workload, keeping database performance in mind.
+- Default date range: Current week, Monday to Sunday (IST), with all overdue and unfinished tasks carried forward regardless of their creation date.
+- Date filters: Today, Yesterday, This Week, Last Week, This Month and Custom Range.
+- Maximum custom range: 90 days per request.
+- Team Tasks sorting: Overdue first, followed by nearest deadline. For identical deadlines, show tasks with higher estimated minutes first.
+- Team Workload sorting: Employees with the highest pending estimated workload first.
+- Pagination: Load 25 records by default, with options for 50 or 100. Maximum 100 records per request.
+- Summary cards: Calculate totals across the entire filtered dataset, regardless of pagination.
+
+27. J03 — Which acceptance IDs are mandatory rollout gates: every decided ID, only security/data-integrity checks, or a specific list? 
+A sensible gate would require all security and data-integrity checks to pass, plus any other IDs explicitly designated as rollout blockers. The remaining decided IDs could be tracked separately

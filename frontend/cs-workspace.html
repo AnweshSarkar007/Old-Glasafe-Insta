@@ -631,7 +631,7 @@
 
 <div id="toast" class="toast">Saved</div>
 
-<script src="./js/premium-ux.js?v=20261218"></script>
+<script src="./js/premium-ux.js?v=20261207"></script>
 <script src="./js/helpers.js?v=20260909"></script>
 <script>
   const ACTION_LABELS = {
@@ -983,7 +983,7 @@
       else historyList.innerHTML = `<div class="history-empty">Select an order to view history.</div>`;
     } catch (err) {
       if (err?.name === "AbortError") return;
-      orderList.innerHTML = `<div class="history-empty">Error: ${escapeHtml(err.message)}</div>`;
+      orderList.innerHTML = `<div class="history-empty">âŒ ${escapeHtml(err.message)}</div>`;
     } finally {
       if (requestSeq === ordersRequestSeq) {
         activeOrdersController = null;
@@ -1047,7 +1047,7 @@
       if (!res.ok || !result.success) throw new Error(result.error || "Failed to load history");
       renderHistory(result.data || []);
     } catch (err) {
-      historyList.innerHTML = `<div class="history-empty">Error: ${escapeHtml(err.message)}</div>`;
+      historyList.innerHTML = `<div class="history-empty">âŒ ${escapeHtml(err.message)}</div>`;
     }
   }
 

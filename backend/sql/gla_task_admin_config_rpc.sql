@@ -21,16 +21,18 @@ declare
   v_category text;
 begin
   select * into v_actor from public.employee_users where id=p_actor_id and is_active for share;
-  if not found or v_actor.gla_task_role<>'ADMIN' then raise exception using errcode='42501', message='GlaTask admin access required'; end if;
+  if not found or v_actor.gla_task_role is distinct from 'ADMIN' then raise exception using errcode='42501', message='GlaTask admin access required'; end if;
   if v_reason is null then raise exception using errcode='22023', message='Configuration change reason is required'; end if;
   if p_action='set_user_role' then
     v_id := nullif(p_payload->>'user_id','')::uuid;
     select * into v_target from public.employee_users where id=v_id and is_active for update;
     if not found then raise exception using errcode='22023', message='Choose an active employee account'; end if;
     if p_payload->>'gla_task_role' not in ('EMPLOYEE','MANAGER','ADMIN') then raise exception using errcode='22023', message='Invalid GlaTask role'; end if;
+    if lower(trim(coalesce(v_target.designation,''))) in ('tech','technology') and p_payload->>'gla_task_role'<>'ADMIN' then raise exception using errcode='22023', message='Tech-designated accounts must have the GlaTask Admin role'; end if;
     select coalesce(array_agg(value), '{}') into v_categories from jsonb_array_elements_text(coalesce(p_payload->'gla_task_categories','[]'::jsonb)) x(value);
-    if not (v_categories <@ array['E-Commerce','Performance','Socials','Operations','Technology']::text[]) then raise exception using errcode='22023', message='Invalid manager category'; end if;
+    if not (v_categories <@ array['E-Commerce','Performance','Socials','Operations','Technology','Founders Office']::text[]) then raise exception using errcode='22023', message='Invalid manager category'; end if;
     if p_payload->>'gla_task_role'<>'MANAGER' and cardinality(v_categories)>0 then raise exception using errcode='22023', message='Only manager accounts can have GlaTask categories'; end if;
+    if p_payload->>'gla_task_role'='EMPLOYEE' and not exists(select 1 from public.gla_task_manager_memberships m where m.employee_id=v_id and m.is_active) then raise exception using errcode='22023', message='Employee access requires at least one active Admin-maintained manager link'; end if;
     if v_id='7c78167a-0f1d-493a-abdc-d103eacfbb2d' and (lower(v_target.email)<>'anshul@glasafe.com' or p_payload->>'gla_task_role'<>'ADMIN' or nullif(trim(p_payload->>'gla_task_display_name'),'') is distinct from 'Anshul Choukhany') then
       raise exception using errcode='42501', message='The verified GlaTask administrator role and display alias are protected';
     end if;
@@ -38,6 +40,15 @@ begin
     update public.employee_users set gla_task_role=p_payload->>'gla_task_role',gla_task_categories=v_categories,gla_task_display_name=nullif(trim(p_payload->>'gla_task_display_name'),'') where id=v_id returning * into v_target;
     insert into public.gla_task_events(subject_type,subject_id,actor_id,event_type,reason,details) values('employee',v_id,p_actor_id,'admin_config_role',v_reason,jsonb_build_object('before',v_before,'after',jsonb_build_object('role',v_target.gla_task_role,'categories',v_target.gla_task_categories,'display_name',v_target.gla_task_display_name)));
     return jsonb_build_object('user_id',v_id,'gla_task_role',v_target.gla_task_role,'gla_task_categories',v_target.gla_task_categories,'gla_task_display_name',v_target.gla_task_display_name);
+  elsif p_action='revoke_user_role' then
+    v_id := nullif(p_payload->>'user_id','')::uuid;
+    select * into v_target from public.employee_users where id=v_id and is_active for update;
+    if not found then raise exception using errcode='22023', message='Choose an active employee account'; end if;
+    if v_id='7c78167a-0f1d-493a-abdc-d103eacfbb2d' or lower(trim(coalesce(v_target.designation,''))) in ('tech','technology') then raise exception using errcode='42501', message='The verified primary Admin and Tech-designated Admin roles cannot be revoked'; end if;
+    v_before := jsonb_build_object('role',v_target.gla_task_role,'categories',v_target.gla_task_categories,'display_name',v_target.gla_task_display_name);
+    update public.employee_users set gla_task_role=null,gla_task_categories='{}',gla_task_display_name=null where id=v_id returning * into v_target;
+    insert into public.gla_task_events(subject_type,subject_id,actor_id,event_type,reason,details) values('employee',v_id,p_actor_id,'admin_config_role_revoked',v_reason,jsonb_build_object('before',v_before,'after',jsonb_build_object('role',v_target.gla_task_role,'categories',v_target.gla_task_categories,'display_name',v_target.gla_task_display_name)));
+    return jsonb_build_object('user_id',v_id,'gla_task_role',v_target.gla_task_role);
   elsif p_action='upsert_membership' then
     v_id := nullif(p_payload->>'manager_id','')::uuid;
     select * into v_manager from public.employee_users where id=v_id and is_active and gla_task_role in ('MANAGER','ADMIN');

@@ -1,0 +1,2333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script src="./js/session-guard.js?v=20260915"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABC Workspace</title>
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20261022">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    /* Author rule so the hidden attribute wins over .field/.panel display rules. */
+    [hidden] { display: none !important; }
+    :root {
+      --sky: #38bdf8;
+      --green: #4ade80;
+      --dark: #0f172a;
+      --bg: #f3f4f6;
+      --text: #111827;
+      --muted: #64748b;
+      --border: #e5e7eb;
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+    }
+    body {
+      font-family: Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(56,189,248,.15), transparent 35%),
+        radial-gradient(circle at top right, rgba(74,222,128,.16), transparent 35%),
+        var(--bg);
+      color: var(--text);
+      padding: 0;
+    }
+    .container { max-width: none; width: 100%; margin: 0; padding: var(--app-gutter); }
+
+    .page-head {
+      margin-bottom: 14px;
+    }
+
+    .page-head h1 { font-size: 22px; margin-bottom: 0; }
+    .page-head p { color: var(--muted); font-size: 13px; }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+      max-width: 460px;
+    }
+    .tab-btn {
+      border: none;
+      padding: 11px;
+      border-radius: 12px;
+      background: #e5e7eb;
+      color: #111827;
+      cursor: pointer;
+      font-weight: 800;
+    }
+    .tab-btn:hover { background: #dbe2ea; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--sky), var(--green));
+      color: white;
+    }
+      white-space: nowrap;
+    }
+    .menu-panel a:hover { background: #f1f5f9; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: white;
+      padding: 10px 14px;
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .stat-card span { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .stat-card strong { font-size: 20px; }
+    .filter-bar {
+      background: white;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .agent-filter {
+      min-width: 190px;
+    }
+    .date-mode {
+      min-width: 160px;
+    }
+    input, select, textarea {
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      outline: none;
+      background: white;
+      font-family: Arial, sans-serif;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 4px rgba(56,189,248,.14);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 800;
+      padding: 9px 14px;
+      font-size: 13px;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--sky), var(--green)); color: white; }
+    .btn-dark { background: var(--dark); color: white; }
+    .btn-ghost { background: #e5e7eb; color: #111827; }
+    .btn-outline { background: white; color: #0f172a; border: 1px solid #cbd5e1; }
+    .btn-danger { background: #dc2626; color: white; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-toggle.on { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .btn-toggle.off { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .workspace { display: grid; grid-template-columns: 470px 1fr; gap: 14px; }
+    .panel {
+      background: white;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .select-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .select-all {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .select-all input { width: auto; cursor: pointer; }
+    .select-count { font-size: 12px; font-weight: 800; color: var(--muted); }
+    .order-list {
+      max-height: calc(100vh - 360px);
+      min-height: 420px;
+      overflow: auto;
+      padding: 10px;
+    }
+    .order-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 9px;
+      cursor: pointer;
+      background: #fff;
+      position: relative;
+    }
+    .order-card.has-select { padding-left: 42px; }
+    .order-card:hover, .order-card.active {
+      border-color: var(--sky);
+      box-shadow: 0 6px 18px rgba(56,189,248,0.18);
+    }
+    .order-card.selected {
+      border-color: var(--sky);
+      background: #f0f9ff;
+    }
+    .order-select {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      z-index: 2;
+    }
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: flex-start;
+    }
+    .order-top-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+    .muted { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 24px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .badge.pending { background: #e2e8f0; color: #334155; }
+    .badge.done { background: #dcfce7; color: #166534; }
+    .badge.old { background: #fef3c7; color: #92400e; }
+    .badge.confirm { background: #dcfce7; color: #166534; }
+    .badge.cancel { background: #fee2e2; color: #991b1b; }
+    .badge.neutral { background: #e2e8f0; color: #334155; }
+    .badge.warn { background: #fff7ed; color: #9a3412; }
+    .badge.success { background: #dcfce7; color: #166534; }
+    .badge.assigned-self { background: #dbeafe; color: #1d4ed8; }
+    .badge.assigned-other { background: #f3e8ff; color: #6b21a8; }
+    .badge.tag-missing { background: #fee2e2; color: #991b1b; }
+    .badge.tagged { background: #dcfce7; color: #166534; }
+    .cod-assignment-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #cbd5e1;
+      background: white;
+      color: #0f172a;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.1;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cod-assignment-btn.assign { background: #e0f2fe; border-color: #bae6fd; color: #075985; }
+    .cod-assignment-btn.release { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+    .details { padding: 18px; }
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .info-box {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 12px;
+    }
+    .info-box span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .info-box strong { font-size: 14px; word-break: break-word; }
+    .section-title {
+      margin-top: 16px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    .form-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .remark-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fbff;
+      margin-top: 10px;
+    }
+    .remark-summary-main {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      min-width: 0;
+    }
+    .remark-summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .remark-summary .summary-text {
+      color: #475569;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .delete-action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      border: 1px solid #fecaca;
+      background: #fff5f5;
+      color: #b91c1c;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.1;
+      cursor: pointer;
+    }
+    .delete-action-btn:hover { background: #fee2e2; }
+    .history-empty {
+      background: #f9fafb;
+      border: 1px dashed #d1d5db;
+      padding: 14px;
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .conversion-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .conversion-row {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr 0.7fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .conversion-row .conv-payment {
+      width: 100%;
+      min-width: 0;
+    }
+    .conversion-row .conv-meta {
+      grid-column: 1 / -1;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .conversion-row .conv-status {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: -2px;
+    }
+    .conversion-row .conv-status .badge { min-height: 22px; }
+    .conversion-row .remove-conversion {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #fecaca;
+      background: #fff5f5;
+      color: #b91c1c;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.1;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .conversion-row .remove-conversion:hover { background: #fee2e2; }
+    .conversion-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .bulk-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      background: #0f172a;
+      color: white;
+      font-size: 13px;
+      font-weight: 800;
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      max-width: 1600px;
+      margin: 0 auto;
+      border-radius: 16px;
+      box-shadow: 0 18px 38px rgba(15, 23, 42, 0.24);
+      z-index: 60;
+    }
+    body.abc-bulk-visible .container { padding-bottom: 100px; }
+    .bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-bulk {
+      background: linear-gradient(135deg, var(--sky), var(--green));
+      color: white;
+      padding: 9px 14px;
+      font-size: 13px;
+    }
+    #emptyState, .list-empty { padding: 34px 20px; text-align: center; color: var(--muted); font-weight: 700; }
+    .pagination-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      background: #fbfdff;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .pagination-controls, .page-size-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .pagination-footer button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 9px;
+      border: 1px solid #d5dee9;
+      background: white;
+      color: #0f172a;
+      font-size: 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .pagination-footer button.active { background: #0f172a; color: white; border-color: #0f172a; }
+    .pagination-footer button:disabled { opacity: .5; cursor: not-allowed; }
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      .order-list { max-height: none; }
+      body { padding: 12px; }
+      .bulk-bar { left: 12px; right: 12px; bottom: 12px; }
+      .conversion-row { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 720px) {
+      .topbar { flex-direction: column; align-items: flex-start; }
+      .conversion-row { grid-template-columns: 1fr; }
+      .bulk-bar { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-nav">
+  <a class="app-nav__brand" href="/index.html">
+    <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+  </a>
+  <nav class="app-nav__links">
+    <a href="/index.html">Upload</a>
+    <a href="/work.html">NDR/OFD/RTO</a>
+    <a href="/ops-workspace.html">OPS</a>
+    <a href="/cod-confirmation.html">COD</a>
+    <a href="/abc-workspace.html">ABC</a>
+    <a href="/cs-workspace.html">CS</a>
+    <a href="/report.html">Report</a>
+    <a href="/influencer-followup.html" class="app-nav__influencer-tab" aria-label="Instagram Influencer Follow-up" title="Instagram Influencer Follow-up"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.9"></rect><circle cx="12" cy="12" r="4.1" stroke="currentColor" stroke-width="1.9"></circle><circle cx="17.35" cy="6.75" r="1.15" fill="currentColor"></circle></svg></a>
+    <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
+    <a href="/users.html" class="users-link">Users</a>
+    <a href="/glatask.html">GlaTask</a>
+  </nav>
+  <div class="app-nav__account">
+    <a href="#" class="btn ghost logout-link">Logout</a>
+  </div>
+</header>
+
+<div class="container">
+  <div class="tabs workspace-tabs" role="tablist" aria-label="Workspace views">
+    <button type="button" class="tab-btn active" data-workspace-tab="abc" role="tab" aria-selected="true">ABC Workspace</button>
+    <button type="button" class="tab-btn" data-workspace-tab="repeat" role="tab" aria-selected="false">Repeat Customers</button>
+  </div>
+
+  <div id="abcTabPanel">
+  <div class="page-head">
+    <h1>ABC Workspace</h1>
+    <p>Abandoned-cart calling with assignment, remark capture, and Shopify conversion linking. Leads appear after 30 hours if no matching order was placed during their first 30 hours.</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card"><span>Total Matching</span><strong id="totalCount">0</strong></div>
+    <div class="stat-card"><span>Pending</span><strong id="pendingCount">0</strong></div>
+    <div class="stat-card"><span>Done</span><strong id="doneCount">0</strong></div>
+    <div class="stat-card"><span>ABC Tagged</span><strong id="abcTaggedCount">0</strong></div>
+    <div class="stat-card"><span>Tag Missing</span><strong id="tagMissingCount">0</strong></div>
+    <div class="stat-card"><span>No ID</span><strong id="noIdCount">0</strong></div>
+    <div class="stat-card"><span>Mismatch</span><strong id="mismatchCount">0</strong></div>
+    <div class="stat-card"><span>Old ABC</span><strong id="oldAbcCount">0</strong></div>
+  </div>
+
+  <div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="Search name / phone / email / order (multiple IDs: comma or space)">
+    <span class="select-count">Agent</span>
+    <select id="agentFilter" class="agent-filter" aria-label="Agent filter">
+      <option value="ALL">All Agents</option>
+    </select>
+    <span class="select-count" id="dateRangeLabel">Lead date (IST)</span>
+    <select id="dateMode" class="date-mode" aria-label="Date type">
+      <option value="LEAD">Lead Date</option>
+      <option value="WORK">Work Date</option>
+    </select>
+    <input type="date" id="workDateFrom" aria-label="Date from">
+    <input type="date" id="workDateTo" aria-label="Date to">
+    <select id="statusFilter">
+      <option value="ALL">All</option>
+      <option value="PENDING">Pending</option>
+      <option value="DONE">Done</option>
+    </select>
+    <select id="remarkFilter">
+      <option value="ALL" selected>All Remarks</option>
+    </select>
+    <div class="sort-toggle" data-sort-toggle role="group" aria-label="Sort by order date">
+      <button type="button" data-sort-dir="asc">Oldest first</button>
+      <button type="button" data-sort-dir="desc">Newest first</button>
+    </div>
+    <button type="button" class="btn btn-dark" id="refreshBtn">Refresh</button>
+  </div>
+
+  <div class="workspace">
+    <div class="panel">
+      <div class="select-toolbar">
+        <label class="select-all">
+          <input type="checkbox" id="selectAllPage">
+          Select page
+        </label>
+        <span class="select-count" id="selectCount">0 selected</span>
+      </div>
+      <div class="order-list loading-shell stable-results" id="orderList"></div>
+      <div class="bulk-bar" id="bulkBar" style="display:none;">
+        <span id="bulkCount">0 selected</span>
+        <div class="bulk-actions">
+          <button type="button" class="btn btn-bulk" id="bulkAssignBtn">Assign selected</button>
+          <button type="button" class="btn btn-bulk" id="bulkUnassignBtn">Unassign selected</button>
+          <button type="button" class="btn btn-outline" id="clearSelectionBtn">Clear selection</button>
+        </div>
+      </div>
+      <div class="pagination-footer">
+        <div class="page-size-controls">
+          <span id="pageRange">Showing 0 of 0</span>
+        </div>
+        <div class="pagination-controls">
+          <button type="button" id="prevPageBtn">Prev</button>
+          <span id="pageInfo">1 / 1</span>
+          <button type="button" id="nextPageBtn">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="details" id="detailsPanel" style="display:none;">
+        <div class="details-grid">
+          <div class="info-box"><span>Lead Date (IST)</span><strong id="dCreatedAt">-</strong></div>
+          <div class="info-box"><span>Customer</span><strong id="dCustomerName">-</strong></div>
+          <div class="info-box"><span>Phone</span><strong id="dPhone">-</strong></div>
+          <div class="info-box"><span>Email</span><strong id="dEmail">-</strong></div>
+          <div class="info-box"><span>Abandoned Cart Link</span><strong id="dAbandonedCartLink">-</strong></div>
+          <div class="info-box"><span>Drop Stage</span><strong id="dDropStage">-</strong></div>
+          <div class="info-box"><span>MRP Total</span><strong id="dMrpTotal">-</strong></div>
+          <div class="info-box"><span>Assigned To</span><strong id="dAssignedTo">-</strong></div>
+          <div class="info-box"><span>Assigned At</span><strong id="dAssignedAt">-</strong></div>
+        </div>
+
+        <div class="section-title">Assignment</div>
+        <div class="remark-summary">
+          <div class="remark-summary-main">
+            <span class="badge pending" id="dClaimState">Unassigned</span>
+            <span class="summary-text" id="dClaimHint">Select a lead to assign it.</span>
+          </div>
+          <div class="bulk-actions">
+            <button type="button" class="cod-assignment-btn assign" id="assignBtn">Assign</button>
+            <button type="button" class="cod-assignment-btn" id="unassignBtn">Unassign</button>
+          </div>
+        </div>
+
+        <div class="section-title">Call Outcome</div>
+        <div class="identity-block" id="abcIdentity"></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="remarkSelect">Remark</label>
+            <select id="remarkSelect">
+              <option value="">Select remark</option>
+              <option value="CONFIRM">CONFIRM</option>
+              <option value="CANCEL (Price)">CANCEL (Price)</option>
+              <option value="CANCEL (Delivery Concern)">CANCEL (Delivery Concern)</option>
+              <option value="CANCEL (Need Family Approval)">CANCEL (Need Family Approval)</option>
+              <option value="CANCEL (Comparing Brands)">CANCEL (Comparing Brands)</option>
+              <option value="CANCEL (Payment Issues)">CANCEL (Payment Issues)</option>
+              <option value="CANCEL (Just Browsing)">CANCEL (Just Browsing)</option>
+              <option value="HOLD">HOLD</option>
+              <option value="ALREADY PLACED ORDER PREVIOUSLY">Already placed order previously</option>
+              <option value="NO RESPONSE/DISCONNECTED">No Response/Disconnected</option>
+              <option value="ANYTHING ELSE">Anything else</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="draftOrderId">Draft Order ID</label>
+            <input id="draftOrderId" type="text" placeholder="Draft order id">
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label for="notesInput">Notes</label>
+            <textarea id="notesInput" placeholder="Optional notes for the call"></textarea>
+          </div>
+          <div class="form-actions">
+            <span class="select-count" id="saveStatus">Assign this ticket to yourself before saving.</span>
+            <div class="bulk-actions">
+              <button type="button" class="btn btn-ghost" id="saveBtn">Save Outcome</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="confirmSection" style="display:none;">
+          <div class="section-title">Confirmed Shopify Orders</div>
+          <div class="conversion-toolbar">
+            <span class="select-count">Add Shopify order rows. Payment method and order value are optional.</span>
+            <button type="button" class="btn btn-outline" id="addConversionBtn">+ Add row</button>
+          </div>
+          <div class="conversion-list" id="conversionList"></div>
+          <div class="history-empty" style="margin-top:10px;">
+            Each Shopify order is matched live against the Shopify table and master orders, then tagged as ABC Tagged, Tag Missing, or Mismatch.
+          </div>
+        </div>
+
+        <div class="section-title">Remark History</div>
+        <div id="remarkSummary">
+          <div class="history-empty">No saved outcome yet.</div>
+        </div>
+      </div>
+      <div id="emptyState" style="display:block;">Select a lead to see details.</div>
+    </div>
+  </div>
+  </div>
+
+  <div id="repeatTabPanel" hidden>
+    <div class="page-head">
+      <h1>Repeat Customers</h1>
+      <p>Customers whose last order was delivered exactly 60 days before the reference date (IST). Call them and log whether the call was received and whether they re-ordered.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card"><span>Total</span><strong id="rcTotalCount">0</strong></div>
+      <div class="stat-card"><span>Pending</span><strong id="rcPendingCount">0</strong></div>
+      <div class="stat-card"><span>Received</span><strong id="rcReceivedCount">0</strong></div>
+      <div class="stat-card"><span>Not Received</span><strong id="rcNotReceivedCount">0</strong></div>
+      <div class="stat-card"><span>Order Placed</span><strong id="rcOrderPlacedCount">0</strong></div>
+      <div class="stat-card"><span>Order Not Placed</span><strong id="rcOrderNotPlacedCount">0</strong></div>
+    </div>
+
+    <div class="filter-bar">
+      <input type="text" id="rcSearchInput" placeholder="Search customer / phone / email / order (multiple IDs: comma or space)">
+      <span class="select-count">Reference date (IST)</span>
+      <input type="date" id="rcReferenceDate" aria-label="Reference date">
+      <select id="rcRemarkFilter" aria-label="Call outcome filter">
+        <option value="ALL" selected>All Outcomes</option>
+        <option value="PENDING">Pending</option>
+        <option value="RECEIVED">Received</option>
+        <option value="NOT_RECEIVED">Not Received</option>
+        <option value="HOLD">Hold</option>
+      </select>
+      <select id="rcOrderStatusFilter" aria-label="Re-order status filter">
+        <option value="ALL" selected>All Re-Order Status</option>
+        <option value="ORDER_PLACED">Order Placed</option>
+        <option value="ORDER_NOT_PLACED">Order Not Placed</option>
+        <option value="HOLD">Hold</option>
+      </select>
+      <button type="button" class="btn btn-dark" id="rcRefreshBtn">Refresh</button>
+    </div>
+
+    <div class="workspace">
+      <div class="panel">
+        <div class="select-toolbar">
+          <span class="select-count" id="rcQueueInfo">Cohort loading...</span>
+        </div>
+        <div class="order-list loading-shell stable-results" id="rcOrderList"></div>
+        <div class="pagination-footer">
+          <div class="page-size-controls">
+            <span id="rcPageRange">Showing 0 of 0</span>
+          </div>
+          <div class="pagination-controls">
+            <button type="button" id="rcPrevPageBtn">Prev</button>
+            <span id="rcPageInfo">1 / 1</span>
+            <button type="button" id="rcNextPageBtn">Next</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="details" id="rcDetailsPanel" style="display:none;">
+          <div class="details-grid">
+            <div class="info-box"><span>Customer</span><strong id="rcdCustomerName">-</strong></div>
+            <div class="info-box"><span>Phone</span><strong id="rcdPhone">-</strong></div>
+            <div class="info-box"><span>Email</span><strong id="rcdEmail">-</strong></div>
+            <div class="info-box"><span>Order ID</span><strong id="rcdOrderId">-</strong></div>
+            <div class="info-box"><span>Order Date</span><strong id="rcdOrderDate">-</strong></div>
+            <div class="info-box"><span>Last Order Date</span><strong id="rcdLastOrderDate">-</strong></div>
+            <div class="info-box"><span>Assigned To</span><strong id="rcdAssignedTo">-</strong></div>
+            <div class="info-box"><span>Assigned At</span><strong id="rcdAssignedAt">-</strong></div>
+          </div>
+
+          <div class="section-title">Assignment</div>
+          <div class="remark-summary">
+            <div class="remark-summary-main">
+              <span class="badge pending" id="rcdClaimState">Unassigned</span>
+              <span class="summary-text" id="rcdClaimHint">Select a case to assign it.</span>
+            </div>
+            <div class="bulk-actions">
+              <button type="button" class="cod-assignment-btn assign" id="rcAssignBtn">Assign</button>
+              <button type="button" class="cod-assignment-btn" id="rcUnassignBtn">Unassign</button>
+            </div>
+          </div>
+
+          <div class="section-title">Call Outcome</div>
+          <div class="identity-block" id="rcIdentity"></div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="rcRemarkSelect">Was the call received?</label>
+              <select id="rcRemarkSelect">
+                <option value="">Select outcome</option>
+                <option value="RECEIVED">Received</option>
+                <option value="NOT_RECEIVED">Not Received</option>
+                <option value="HOLD">Hold</option>
+              </select>
+            </div>
+            <div class="field" id="rcOrderStatusField" hidden>
+              <label for="rcOrderStatusSelect">Did they re-order?</label>
+              <select id="rcOrderStatusSelect">
+                <option value="">Select re-order status</option>
+                <option value="ORDER_PLACED">Order Placed</option>
+                <option value="ORDER_NOT_PLACED">Order Not Placed</option>
+              </select>
+            </div>
+            <div class="field" id="rcReasonField" style="grid-column: 1 / -1;" hidden>
+              <label for="rcReasonInput">Reason</label>
+              <textarea id="rcReasonInput" placeholder="Reason for the re-order decision"></textarea>
+            </div>
+            <div class="field" id="rcNotesField" style="grid-column: 1 / -1;" hidden>
+              <label for="rcNotesInput">Call Notes</label>
+              <textarea id="rcNotesInput" placeholder="Call-count notes — how many times you tried, what happened, next steps"></textarea>
+            </div>
+            <div class="form-actions">
+              <span class="select-count" id="rcSaveStatus">Assign this ticket to yourself before saving.</span>
+              <div class="bulk-actions">
+                <button type="button" class="btn btn-ghost" id="rcSaveBtn">Save Outcome</button>
+              </div>
+            </div>
+          </div>
+
+        <div class="section-title">Remark History</div>
+          <div id="rcSavedOutcome">
+            <div class="history-empty">No saved outcome yet.</div>
+          </div>
+        </div>
+        <div id="rcEmptyState" style="display:block;">Select a case to see details.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="./js/premium-ux.js?v=20261218"></script>
+<script src="./js/helpers.js?v=20260909"></script>
+<script>
+  const { escapeHtml, formatMoney, debounce, meetsSearchThreshold } = window.WorkspaceUtils;
+
+  const REMARKS = [
+    { value: "CONFIRM", label: "CONFIRM" },
+    { value: "CANCEL (Price)", label: "CANCEL (Price)" },
+    { value: "CANCEL (Delivery Concern)", label: "CANCEL (Delivery Concern)" },
+    { value: "CANCEL (Need Family Approval)", label: "CANCEL (Need Family Approval)" },
+    { value: "CANCEL (Comparing Brands)", label: "CANCEL (Comparing Brands)" },
+    { value: "CANCEL (Payment Issues)", label: "CANCEL (Payment Issues)" },
+    { value: "CANCEL (Just Browsing)", label: "CANCEL (Just Browsing)" },
+    { value: "HOLD", label: "HOLD" },
+    { value: "ALREADY PLACED ORDER PREVIOUSLY", label: "Already placed order previously" },
+    { value: "NO RESPONSE/DISCONNECTED", label: "No Response/Disconnected" },
+    { value: "ANYTHING ELSE", label: "Anything else" }
+  ];
+  const MAX_CONVERSIONS = 5;
+
+  const state = {
+    page: 1,
+    pageSize: 50,
+    search: "",
+    agent: "ALL",
+    dateMode: "LEAD",
+    dateFrom: "",
+    dateTo: "",
+    workDateFrom: "",
+    workDateTo: "",
+    status: "ALL",
+    remark: "ALL"
+  };
+
+  let currentUser = null;
+  let currentRows = [];
+  let abcLoadRequestId = 0;
+  let abcLoadAbortController = null;
+  let abcLastLoadedQuery = "";
+  const abcPageCache = new Map();
+  const ABC_PAGE_CACHE_TTL_MS = 1000;
+  let totalCount = 0;
+  let totalPages = 1;
+  let selectedIndex = -1;
+  let selectedOrderKey = "";
+  let agentOptions = [];
+  const selectedLeadIds = new Set();
+
+  const orderList = document.getElementById("orderList");
+  const detailsPanel = document.getElementById("detailsPanel");
+  const emptyState = document.getElementById("emptyState");
+  const selectAllPage = document.getElementById("selectAllPage");
+  const selectCount = document.getElementById("selectCount");
+  const bulkBar = document.getElementById("bulkBar");
+  const bulkCount = document.getElementById("bulkCount");
+  const bulkAssignBtn = document.getElementById("bulkAssignBtn");
+  const bulkUnassignBtn = document.getElementById("bulkUnassignBtn");
+  const clearSelectionBtn = document.getElementById("clearSelectionBtn");
+  const searchInput = document.getElementById("searchInput");
+  const agentFilter = document.getElementById("agentFilter");
+  const dateMode = document.getElementById("dateMode");
+  const dateRangeLabel = document.getElementById("dateRangeLabel");
+  const workDateFromInput = document.getElementById("workDateFrom");
+  const workDateToInput = document.getElementById("workDateTo");
+  const statusFilter = document.getElementById("statusFilter");
+  const remarkFilter = document.getElementById("remarkFilter");
+  const refreshBtn = document.getElementById("refreshBtn");
+  const prevPageBtn = document.getElementById("prevPageBtn");
+  const nextPageBtn = document.getElementById("nextPageBtn");
+  const saveBtn = document.getElementById("saveBtn");
+  const assignBtn = document.getElementById("assignBtn");
+  const unassignBtn = document.getElementById("unassignBtn");
+  const remarkSelect = document.getElementById("remarkSelect");
+  const notesInput = document.getElementById("notesInput");
+  const draftOrderId = document.getElementById("draftOrderId");
+  const confirmSection = document.getElementById("confirmSection");
+  const conversionList = document.getElementById("conversionList");
+  const addConversionBtn = document.getElementById("addConversionBtn");
+
+  function formatDateTime(value) {
+    if (!value) return "-";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "-";
+    return d.toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+  }
+
+  function formatDateInputValue(date = new Date()) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(date);
+    const map = Object.fromEntries(parts.filter(part => part.type !== "literal").map(part => [part.type, part.value]));
+    return `${map.year}-${map.month}-${map.day}`;
+  }
+
+  function shiftDateKey(dateKey, days) {
+    const d = new Date(`${dateKey}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function normalizeExternalUrl(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    try {
+      const url = new URL(raw);
+      return ["http:", "https:"].includes(url.protocol) ? url.toString() : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function renderLink(value, label = null) {
+    const href = normalizeExternalUrl(value);
+    if (!href) return escapeHtml(value || "-");
+    const text = label == null ? href : label;
+    return `<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer">${escapeHtml(text)}</a>`;
+  }
+
+  function setSelectionUi() {
+    const keys = currentRows.map(row => String(row.id || "")).filter(Boolean);
+    const selectedOnPage = keys.filter(key => selectedLeadIds.has(key)).length;
+    const allOnPage = keys.length > 0 && selectedOnPage === keys.length;
+    selectAllPage.checked = allOnPage;
+    selectAllPage.indeterminate = selectedOnPage > 0 && !allOnPage;
+    selectCount.textContent = `${selectedLeadIds.size} selected`;
+    bulkCount.textContent = `${selectedLeadIds.size} selected`;
+    bulkBar.style.display = selectedLeadIds.size > 0 ? "flex" : "none";
+    document.body.classList.toggle("abc-bulk-visible", selectedLeadIds.size > 0);
+  }
+
+  function syncDateInputs() {
+    const isWorkMode = state.dateMode === "WORK";
+    dateRangeLabel.textContent = isWorkMode ? "Work date (IST)" : "Lead date (IST)";
+    statusFilter.disabled = isWorkMode;
+    if (isWorkMode) {
+      state.status = "DONE";
+      statusFilter.value = "DONE";
+    }
+    [workDateFromInput, workDateToInput].forEach(input => {
+      input.disabled = false;
+      input.style.opacity = "1";
+    });
+  }
+
+  function renderAgentOptions(options = []) {
+    const currentValue = agentFilter.value || state.agent || "ALL";
+    const items = [{ value: "ALL", label: "All Agents" }];
+    const seen = new Set(["ALL"]);
+    options.forEach(option => {
+      const value = String(option?.value || "").trim();
+      const label = String(option?.label || option?.name || "").trim();
+      if (!value || !label) return;
+      const key = `${value}::${label}`.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      items.push({ value, label });
+    });
+    agentOptions = items;
+    agentFilter.innerHTML = items.map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("");
+    agentFilter.value = items.some(item => item.value === currentValue) ? currentValue : "ALL";
+    state.agent = agentFilter.value;
+  }
+
+  function isAssignedToCurrentUser(row) {
+    return Boolean(currentUser?.id && row?.assigned_to_user_id && String(row.assigned_to_user_id) === String(currentUser.id));
+  }
+
+  function isAssignedToAnotherUser(row) {
+    return Boolean(row?.assigned_to_user_id && !isAssignedToCurrentUser(row));
+  }
+
+  function canEditWorkspace() {
+    return currentUser?.abcWorkspaceAccess === true;
+  }
+
+  function getLeadKey(row) {
+    return String(row?.id || "");
+  }
+
+  function getTagBadge(row) {
+    const remark = String(row.remark || "").trim().toUpperCase();
+    if (remark !== "CONFIRM") return "";
+    if (row.tag_status === "ABC_TAGGED") return '<span class="badge tagged">ABC Tagged</span>';
+    if (row.tag_status === "TAG_MISSING") return '<span class="badge tag-missing">Tag Missing</span>';
+    if (row.tag_status === "NO_ID") return '<span class="badge warn">No ID</span>';
+    if (row.tag_status === "SHOPIFY_MISMATCH") return '<span class="badge warn">Mismatch</span>';
+    return "";
+  }
+
+  function getRemarkBadge(row) {
+    const remark = String(row.remark || "").trim().toUpperCase();
+    if (!remark) return "";
+    if (remark === "CONFIRM") return '<span class="badge confirm">CONFIRM</span>';
+    if (remark.startsWith("CANCEL")) return `<span class="badge cancel">${escapeHtml(row.remark)}</span>`;
+    if (remark === "HOLD") return '<span class="badge warn">HOLD</span>';
+    return `<span class="badge neutral">${escapeHtml(row.remark)}</span>`;
+  }
+
+  function getCardTags(row) {
+    const tags = [];
+    tags.push(row.is_done ? '<span class="badge done">Done</span>' : '<span class="badge pending">Pending</span>');
+    if (row.is_old_abc) tags.push('<span class="badge old">Old ABC</span>');
+    const remarkBadge = getRemarkBadge(row);
+    if (remarkBadge) tags.push(remarkBadge);
+    const tagBadge = getTagBadge(row);
+    if (tagBadge) tags.push(tagBadge);
+    if (row.conversion_count > 0) tags.push(`<span class="badge success">${escapeHtml(String(row.conversion_count))} Order(s)</span>`);
+    if (isAssignedToCurrentUser(row)) tags.push('<span class="badge assigned-self">Assigned to me</span>');
+    else if (isAssignedToAnotherUser(row) && currentUser?.userRole === "ADMIN") {
+      tags.push(`<span class="badge assigned-other">Assigned to ${escapeHtml(row.assigned_to_name || "another agent")}</span>`);
+    }
+    return tags.join("");
+  }
+
+  function getCardActions(row) {
+    const assignedToMe = isAssignedToCurrentUser(row);
+    const assignButton = !row.assigned_to_user_id && canEditWorkspace()
+      ? `<button type="button" class="cod-assignment-btn assign" data-abc-assign="1" data-lead-id="${escapeHtml(row.id)}">Assign</button>`
+      : "";
+    const unassignButton = assignedToMe && canEditWorkspace()
+      ? `<button type="button" class="cod-assignment-btn" data-abc-unassign="1" data-lead-id="${escapeHtml(row.id)}">Unassign</button>`
+      : "";
+    return [assignButton, unassignButton].join("");
+  }
+
+  function renderRemarkSummary(row) {
+    if (!row || !row.remark) {
+      return '<div class="history-empty">No saved outcome yet.</div>';
+    }
+    const canDelete = currentUser?.remarkDeleteAccess === true;
+    const parts = [
+      `<span class="badge ${row.remark === "CONFIRM" ? "confirm" : row.remark && row.remark.startsWith("CANCEL") ? "cancel" : row.remark === "HOLD" ? "warn" : "neutral"}">Remark - ${escapeHtml(row.remark)}</span>`,
+      `<span class="summary-text">Notes (If Any) - ${escapeHtml(row.notes || "-")}</span>`,
+      `<span class="summary-text">Draft Order ID - ${escapeHtml(row.draft_order_id || "-")}</span>`,
+      `<span class="summary-text">Saved by - ${escapeHtml(row.called_by_name || "-")}</span>`,
+      `<span class="summary-text">Saved at - ${escapeHtml(row.called_at ? formatDateTime(row.called_at) : "-")}</span>`
+    ].join(" ");
+    return `
+      <div class="remark-summary remark-summary-row">
+        <div class="remark-summary-main">
+          ${parts}
+        </div>
+        ${canDelete ? '<button type="button" class="delete-action-btn" id="summaryDeleteBtn">Delete</button>' : ""}
+      </div>
+    `;
+  }
+
+  function updateDetailButtons(row) {
+    const owned = isAssignedToCurrentUser(row);
+    const visible = Boolean(row);
+    const assignable = visible && !row.assigned_to_user_id && canEditWorkspace();
+    const unassignable = visible && owned && canEditWorkspace();
+    assignBtn.disabled = !assignable;
+    unassignBtn.disabled = !unassignable;
+    saveBtn.disabled = !owned || !visible;
+    document.getElementById("saveStatus").textContent = owned
+      ? "You can save this lead."
+      : "Assign this ticket to yourself before saving.";
+    document.getElementById("dClaimState").textContent = row.assigned_to_user_id ? (owned ? "Assigned to me" : "Assigned") : "Unassigned";
+    document.getElementById("dClaimHint").textContent = row.assigned_to_user_id
+      ? (owned ? "You own this lead and can save or unassign it." : "This lead is owned by another agent.")
+      : "Assign the lead before saving.";
+    document.getElementById("dAssignedTo").textContent = row.assigned_to_name || "-";
+    document.getElementById("dAssignedAt").textContent = row.assigned_at ? formatDateTime(row.assigned_at) : "-";
+  }
+
+  function renderConversionRow(row = {}) {
+    const id = Math.random().toString(36).slice(2);
+    const paymentMethod = String(row.payment_method || "").trim().toUpperCase();
+    const wrapper = document.createElement("div");
+    wrapper.className = "conversion-row";
+    wrapper.dataset.rowId = id;
+    wrapper.innerHTML = `
+      <input type="text" class="conv-order-id" placeholder="SHOPIFY ORDER ID" value="${escapeHtml(row.shopify_order_id || "")}">
+      <select class="conv-payment">
+        <option value="">PAYMENT METHOD</option>
+        <option value="PREPAID" ${paymentMethod === "PREPAID" ? "selected" : ""}>PREPAID</option>
+        <option value="COD" ${paymentMethod === "COD" ? "selected" : ""}>COD</option>
+      </select>
+      <input type="number" class="conv-value" placeholder="ORDER VALUE" step="0.01" min="0" value="${escapeHtml(row.order_value ?? "")}">
+      <button type="button" class="remove-conversion">Remove</button>
+      <div class="conv-status"></div>
+      ${row.matched_shopify_order_name || row.matched_shopify_tags || row.matched_master_order_id_clean ? `
+        <div class="conv-meta">
+          ${escapeHtml(row.matched_shopify_order_name || "")}
+          ${row.matched_master_order_id_clean ? ` | Master: ${escapeHtml(row.matched_master_order_id_clean)}` : ""}
+          ${row.matched_shopify_tags ? ` | Tags: ${escapeHtml(row.matched_shopify_tags)}` : ""}
+        </div>
+      ` : '<div class="conv-meta">Enter an order and save to validate tags.</div>'}
+    `;
+
+    const statusBox = wrapper.querySelector(".conv-status");
+    if (row.order_not_found) {
+      statusBox.innerHTML = '<span class="badge warn">Mismatch</span>';
+    } else if (row.tag_missing) {
+      statusBox.innerHTML = '<span class="badge tag-missing">Tag Missing</span>';
+    } else if (row.shopify_order_id) {
+      statusBox.innerHTML = '<span class="badge tagged">ABC Tagged</span>';
+    }
+
+    wrapper.querySelector(".remove-conversion").addEventListener("click", event => {
+      event.stopPropagation();
+      wrapper.remove();
+      enforceConversionLimit();
+    });
+
+    return wrapper;
+  }
+
+  function enforceConversionLimit() {
+    const rows = conversionList.querySelectorAll(".conversion-row").length;
+    addConversionBtn.disabled = rows >= MAX_CONVERSIONS || remarkSelect.value !== "CONFIRM";
+  }
+
+  function clearDetails() {
+    detailsPanel.style.display = "none";
+    emptyState.style.display = "block";
+    document.getElementById("remarkSummary").innerHTML = '<div class="history-empty">No saved outcome yet.</div>';
+    selectedIndex = -1;
+    selectedOrderKey = "";
+  }
+
+  function renderConversions(row) {
+    conversionList.innerHTML = "";
+    const conversions = Array.isArray(row?.conversions) ? row.conversions : [];
+    if (row?.remark === "CONFIRM" && conversions.length) {
+      conversions.forEach(conv => conversionList.appendChild(renderConversionRow(conv)));
+    } else if (row?.remark === "CONFIRM") {
+      conversionList.appendChild(renderConversionRow({ payment_method: "" }));
+    }
+    enforceConversionLimit();
+  }
+
+  function populateDetails(row) {
+    if (!row) {
+      clearDetails();
+      return;
+    }
+
+    detailsPanel.style.display = "block";
+    emptyState.style.display = "none";
+    document.getElementById("dCreatedAt").textContent = row.lead_created_at ? formatDateTime(row.lead_created_at) : (row.lead_created_at_raw || "-");
+    document.getElementById("dCustomerName").textContent = row.customer_name || "-";
+    document.getElementById("dPhone").textContent = row.phone_number || "-";
+    document.getElementById("dEmail").textContent = row.email_id || "-";
+    document.getElementById("dAbandonedCartLink").innerHTML = row.abandoned_cart_link ? renderLink(row.abandoned_cart_link) : "-";
+    document.getElementById("dDropStage").textContent = row.drop_stage || "-";
+    document.getElementById("dMrpTotal").textContent = row.mrp_total != null ? formatMoney(row.mrp_total) : "-";
+
+    remarkSelect.value = row.remark || "";
+    notesInput.value = row.notes || "";
+    draftOrderId.value = row.draft_order_id || "";
+    document.getElementById("remarkSummary").innerHTML = renderRemarkSummary(row);
+
+    renderConversions(row);
+    updateDetailButtons(row);
+    confirmSection.style.display = remarkSelect.value === "CONFIRM" ? "block" : "none";
+    document.querySelectorAll("#remarkSummary #summaryDeleteBtn").forEach(btn => {
+      btn.addEventListener("click", deleteCurrentOutcome);
+    });
+  }
+
+  function getVisibleOrderIds() {
+    return currentRows.map(row => String(row.id || "")).filter(Boolean);
+  }
+
+  function updateStats(summary = {}) {
+    const teamTotalCount = Number(summary.totalMatchingCount ?? 0);
+    document.getElementById("totalCount").textContent = teamTotalCount.toLocaleString("en-IN");
+    document.getElementById("pendingCount").textContent = Number(summary.pendingCount || 0).toLocaleString("en-IN");
+    document.getElementById("doneCount").textContent = Number(summary.doneCount || 0).toLocaleString("en-IN");
+    document.getElementById("abcTaggedCount").textContent = Number(summary.abcTaggedCount || 0).toLocaleString("en-IN");
+    document.getElementById("tagMissingCount").textContent = Number(summary.tagMissingCount || 0).toLocaleString("en-IN");
+    document.getElementById("noIdCount").textContent = Number(summary.noIdCount || 0).toLocaleString("en-IN");
+    document.getElementById("mismatchCount").textContent = Number(summary.mismatchCount || 0).toLocaleString("en-IN");
+    document.getElementById("oldAbcCount").textContent = Number(summary.oldAbcCount || 0).toLocaleString("en-IN");
+  }
+
+  function renderPagination() {
+    document.getElementById("pageInfo").textContent = `${state.page} / ${Math.max(totalPages, 1)}`;
+    const from = totalCount === 0 ? 0 : (state.page - 1) * state.pageSize + 1;
+    const to = Math.min(state.page * state.pageSize, totalCount);
+    document.getElementById("pageRange").textContent = `Showing ${totalCount === 0 ? 0 : `${from}-${to}`} of ${totalCount.toLocaleString("en-IN")}`;
+    prevPageBtn.disabled = state.page <= 1;
+    nextPageBtn.disabled = state.page >= totalPages;
+  }
+
+  function buildQuery() {
+    const params = new URLSearchParams();
+    params.set("page", state.page);
+    params.set("pageSize", state.pageSize);
+    params.set("dateMode", state.dateMode);
+    if (state.dateFrom) params.set("dateFrom", state.dateFrom);
+    if (state.dateTo) params.set("dateTo", state.dateTo);
+    if (state.search) params.set("search", state.search);
+    if (state.agent && state.agent !== "ALL") {
+      if (state.agent.startsWith("user:")) params.set("workedByUserId", state.agent.slice(5));
+      else if (state.agent.startsWith("name:")) params.set("workedByName", state.agent.slice(5));
+    }
+    if (state.status !== "ALL") params.set("status", state.status);
+    if (state.remark !== "ALL") params.set("remark", state.remark);
+    params.set("sortDir", WorkspaceUtils.getSortDir());
+    return params.toString();
+  }
+
+  function clearAbcPageCache() {
+    abcPageCache.clear();
+    abcLastLoadedQuery = "";
+  }
+
+  function readAbcPageCache(query) {
+    const entry = abcPageCache.get(query);
+    if (!entry || Date.now() - entry.cachedAt > ABC_PAGE_CACHE_TTL_MS) {
+      if (entry) abcPageCache.delete(query);
+      return null;
+    }
+    return entry.result;
+  }
+
+  function writeAbcPageCache(query, result) {
+    abcPageCache.set(query, { cachedAt: Date.now(), result });
+    while (abcPageCache.size > 20) abcPageCache.delete(abcPageCache.keys().next().value);
+  }
+
+  async function loadOrders({ preserveSelection = false, focusKey = "", fallbackIndex = -1, scrollTop = null, source = "unknown", forceFresh = false } = {}) {
+    const query = buildQuery();
+    if (!forceFresh && query === abcLastLoadedQuery) return;
+    const requestId = ++abcLoadRequestId;
+    if (abcLoadAbortController) abcLoadAbortController.abort();
+    const abortController = new AbortController();
+    abcLoadAbortController = abortController;
+
+    PremiumUX.setSectionLoading(orderList, true, "Loading leads...");
+    orderList.innerHTML = '<div class="list-empty">Loading leads...</div>';
+    try {
+      let result = forceFresh ? null : readAbcPageCache(query);
+      if (!result) {
+        const res = await apiFetch(`/api/abc/orders?${query}`, {
+          signal: abortController.signal,
+          headers: { "X-ABC-Request-Source": source }
+        });
+        result = await res.json();
+        if (!res.ok || !result.success) throw new Error(result.error || "Failed to load ABC leads");
+        writeAbcPageCache(query, result);
+      }
+      if (requestId !== abcLoadRequestId) return;
+      abcLastLoadedQuery = query;
+
+      currentRows = result.data || [];
+      totalCount = result.totalCount || 0;
+      totalPages = result.totalPages || (totalCount > 0 ? Math.ceil(totalCount / state.pageSize) : 1);
+      state.page = result.page || state.page;
+      renderAgentOptions(result.agentOptions || agentOptions);
+
+      updateStats(result.summary || {});
+      renderPagination();
+
+      if (!currentRows.length && state.page > 1) {
+        state.page--;
+        return await loadOrders({ preserveSelection, focusKey, fallbackIndex, scrollTop, source: "empty-page-fallback", forceFresh: true });
+      }
+
+      if (!currentRows.length) {
+        orderList.innerHTML = '<div class="list-empty">No leads match these filters.</div>';
+        clearDetails();
+        setSelectionUi();
+        return;
+      }
+
+      const previouslySelected = preserveSelection ? selectedOrderKey : "";
+      if (!preserveSelection) {
+        selectedOrderKey = "";
+        selectedIndex = -1;
+      }
+
+      orderList.innerHTML = currentRows.map((row, index) => {
+        const key = getLeadKey(row);
+        const isSelected = selectedLeadIds.has(key);
+        return `
+          <div class="order-card has-select ${isSelected ? "selected" : ""}" data-index="${index}">
+            <input type="checkbox" class="order-select" data-key="${escapeHtml(key)}" ${isSelected ? "checked" : ""} aria-label="Select lead">
+            <div class="order-top">
+              <strong>${escapeHtml(row.customer_name || row.phone_number || row.email_id || row.lead_key || "-")}</strong>
+              <div class="order-top-actions">
+                ${getCardTags(row)}
+                ${getCardActions(row)}
+              </div>
+            </div>
+            <div class="muted">
+              Lead Date (IST): ${escapeHtml(row.lead_created_at ? formatDateTime(row.lead_created_at) : (row.lead_created_at_raw || "-"))}<br>
+              Phone: ${escapeHtml(row.phone_number || "-")} | Email: ${escapeHtml(row.email_id || "-")}<br>
+              Drop Stage: ${escapeHtml(row.drop_stage || "-")} | MRP: ${escapeHtml(row.mrp_total != null ? formatMoney(row.mrp_total) : "-")}<br>
+              ${row.abandoned_cart_link ? `Cart Link: ${renderLink(row.abandoned_cart_link, "Open")}<br>` : ""}
+              ${row.customer_address ? `Address: ${escapeHtml(row.customer_address)}<br>` : ""}
+              ${row.worked_by_names ? `Worked by: ${escapeHtml(row.worked_by_names)}<br>` : ""}
+              ${row.last_worked_at ? `Last worked: ${escapeHtml(formatDateTime(row.last_worked_at))}<br>` : ""}
+              ${state.agent !== "ALL" && row.selected_last_worked_at ? `Selected agent work: ${escapeHtml(formatDateTime(row.selected_last_worked_at))}<br>` : ""}
+              ${row.draft_order_id ? `Draft Order ID: ${escapeHtml(row.draft_order_id)}<br>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      orderList.querySelectorAll(".order-card").forEach(card => {
+        card.addEventListener("click", () => openLead(Number(card.dataset.index)));
+      });
+
+      orderList.querySelectorAll(".order-select").forEach(box => {
+        box.addEventListener("click", e => e.stopPropagation());
+        box.addEventListener("change", () => {
+          const key = box.dataset.key;
+          if (box.checked) selectedLeadIds.add(key);
+          else selectedLeadIds.delete(key);
+          box.closest(".order-card")?.classList.toggle("selected", box.checked);
+          setSelectionUi();
+        });
+      });
+
+      orderList.querySelectorAll("[data-abc-assign='1']").forEach(btn => {
+        btn.addEventListener("click", async event => {
+          event.stopPropagation();
+          const leadId = btn.dataset.leadId;
+          if (!leadId) return;
+          try {
+            PremiumUX.setButtonLoading(btn, true, "Assigning...");
+            const res = await apiFetch("/api/abc/assign-ticket", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lead_ids: [Number(leadId)] })
+            });
+            const result = await res.json();
+            if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
+            PremiumUX.toast("Ticket assigned.", "success");
+            clearAbcPageCache();
+            await loadOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
+          } catch (err) {
+            PremiumUX.toast(err.message, "error");
+          } finally {
+            PremiumUX.setButtonLoading(btn, false);
+          }
+        });
+      });
+
+      orderList.querySelectorAll("[data-abc-unassign='1']").forEach(btn => {
+        btn.addEventListener("click", async event => {
+          event.stopPropagation();
+          const leadId = btn.dataset.leadId;
+          if (!leadId) return;
+          try {
+            PremiumUX.setButtonLoading(btn, true, "Unassigning...");
+            const res = await apiFetch("/api/abc/unassign-ticket", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lead_ids: [Number(leadId)] })
+            });
+            const result = await res.json();
+            if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
+            PremiumUX.toast("Ticket unassigned.", "success");
+            clearAbcPageCache();
+            await loadOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
+          } catch (err) {
+            PremiumUX.toast(err.message, "error");
+          } finally {
+            PremiumUX.setButtonLoading(btn, false);
+          }
+        });
+      });
+
+      let nextIndex = -1;
+      if (focusKey) {
+        nextIndex = currentRows.findIndex(row => getLeadKey(row) === focusKey);
+      }
+      if (nextIndex === -1 && previouslySelected) {
+        nextIndex = currentRows.findIndex(row => getLeadKey(row) === previouslySelected);
+      }
+      if (nextIndex === -1 && fallbackIndex >= 0) {
+        nextIndex = Math.min(fallbackIndex, currentRows.length - 1);
+      }
+      openLead(nextIndex >= 0 ? nextIndex : 0);
+      if (typeof scrollTop === "number") orderList.scrollTop = scrollTop;
+
+      setSelectionUi();
+    } catch (err) {
+      if (err?.name === "AbortError" || requestId !== abcLoadRequestId) return;
+      orderList.innerHTML = `<div class="list-empty">${escapeHtml(err.message)}</div>`;
+      clearDetails();
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      if (abcLoadAbortController === abortController) {
+        abcLoadAbortController = null;
+        PremiumUX.setSectionLoading(orderList, false);
+      }
+    }
+  }
+
+  function openLead(index) {
+    const row = currentRows[index];
+    if (!row) return;
+    selectedIndex = index;
+    selectedOrderKey = getLeadKey(row);
+    orderList.querySelectorAll(".order-card").forEach(card => card.classList.toggle("active", Number(card.dataset.index) === index));
+    populateDetails(row);
+  }
+
+  function currentLeadRow() {
+    return currentRows.find(row => getLeadKey(row) === selectedOrderKey) || currentRows[selectedIndex] || null;
+  }
+
+  function addConversionRow(row = {}) {
+    if (remarkSelect.value !== "CONFIRM") return;
+    if (conversionList.querySelectorAll(".conversion-row").length >= MAX_CONVERSIONS) return;
+    conversionList.appendChild(renderConversionRow(row));
+    enforceConversionLimit();
+  }
+
+  function collectConversions() {
+    const rows = [];
+    conversionList.querySelectorAll(".conversion-row").forEach((el, index) => {
+      const shopifyOrderId = el.querySelector(".conv-order-id")?.value.trim() || "";
+      const paymentMethod = el.querySelector(".conv-payment")?.value.trim() || "";
+      const orderValueRaw = el.querySelector(".conv-value")?.value.trim() || "";
+      if (!shopifyOrderId && !paymentMethod && !orderValueRaw) return;
+      rows.push({
+        sort_order: index + 1,
+        shopify_order_id: shopifyOrderId,
+        payment_method: paymentMethod,
+        order_value: orderValueRaw
+      });
+    });
+    return rows;
+  }
+
+  function hasSaveableDetails() {
+    return true;
+  }
+
+  async function runBulkAssignment(endpoint, leadIds, label) {
+    if (!leadIds.length) return;
+    const isAssign = endpoint.endsWith("/assign-ticket");
+    const btn = isAssign ? bulkAssignBtn : bulkUnassignBtn;
+    try {
+      PremiumUX.setButtonLoading(btn, true, `${label}ing...`);
+      const res = await apiFetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_ids: leadIds.map(id => Number(id)) })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || `${label} failed`);
+      PremiumUX.toast(`${label}ed ${result.updated || leadIds.length} ticket(s).`, "success");
+      selectedLeadIds.clear();
+      setSelectionUi();
+      clearAbcPageCache();
+      await loadOrders({ preserveSelection: false, source: "bulk-assignment", forceFresh: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(btn, false);
+    }
+  }
+
+  async function saveCurrentOutcome() {
+    const row = currentLeadRow();
+    if (!row) return;
+    const owned = isAssignedToCurrentUser(row);
+    if (!owned) {
+      PremiumUX.toast("Assign this ticket to yourself before saving.", "error");
+      return;
+    }
+
+    const remark = remarkSelect.value;
+    const rawConversions = collectConversions();
+    let conversions = rawConversions;
+    if (remark === "CONFIRM") {
+      if (rawConversions.some(row => !row.shopify_order_id && (row.payment_method || row.order_value))) {
+        PremiumUX.toast("Shopify order ID is required for every CONFIRM row.", "error");
+        return;
+      }
+      conversions = rawConversions.filter(row => row.shopify_order_id);
+      if (!conversions.length) {
+        PremiumUX.toast("Add at least one Shopify order ID for CONFIRM.", "error");
+        return;
+      }
+    } else {
+      conversions = [];
+    }
+    const payload = {
+      lead_id: Number(row.id),
+      remark,
+      notes: notesInput.value.trim(),
+      draft_order_id: draftOrderId.value.trim(),
+      conversions
+    };
+    const previousKey = getLeadKey(row);
+    const previousIndex = selectedIndex;
+    const previousScrollTop = orderList.scrollTop;
+
+    try {
+      PremiumUX.setButtonLoading(saveBtn, true, "Saving...");
+      const res = await apiFetch("/api/abc/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
+      PremiumUX.toast("Outcome saved.", "success");
+      const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
+      const nextFocusKey = nextRow ? getLeadKey(nextRow) : "";
+      clearAbcPageCache();
+      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop, source: "save", forceFresh: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(saveBtn, false);
+    }
+  }
+
+  async function deleteCurrentOutcome() {
+    const row = currentLeadRow();
+    if (!row) return;
+    const owned = isAssignedToCurrentUser(row);
+    if (!owned) {
+      PremiumUX.toast("Assign this ticket to yourself before deleting.", "error");
+      return;
+    }
+    if (!window.confirm("Delete the saved ABC outcome for this lead?")) return;
+    const previousKey = getLeadKey(row);
+    const previousIndex = selectedIndex;
+    const previousScrollTop = orderList.scrollTop;
+
+    try {
+      const deleteButton = document.getElementById("summaryDeleteBtn");
+      if (deleteButton) PremiumUX.setButtonLoading(deleteButton, true, "Deleting...");
+      const res = await apiFetch("/api/abc/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_id: Number(row.id) })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
+      PremiumUX.toast("Outcome deleted.", "success");
+      const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
+      const nextFocusKey = nextRow ? getLeadKey(nextRow) : "";
+      clearAbcPageCache();
+      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop, source: "delete", forceFresh: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      const deleteButton = document.getElementById("summaryDeleteBtn");
+      if (deleteButton) PremiumUX.setButtonLoading(deleteButton, false);
+    }
+  }
+
+  function resetDateFilters() {
+    const today = formatDateInputValue();
+    const from = shiftDateKey(today, -2);
+    workDateFromInput.value = from;
+    workDateToInput.value = today;
+    state.dateFrom = from;
+    state.dateTo = today;
+    state.workDateFrom = from;
+    state.workDateTo = today;
+  }
+
+  async function loadCurrentUser() {
+    const user = await PremiumUX.fetchCurrentUser();
+    if (!user) {
+      location.href = "/login.html";
+      return false;
+    }
+    currentUser = user;
+    PremiumUX.renderIdentityChip(document.getElementById("abcIdentity"), currentUser);
+    PremiumUX.renderIdentityChip(document.getElementById("rcIdentity"), currentUser);
+    if (currentUser.abcWorkspaceAccess !== true) {
+      location.href = "/login.html";
+      return false;
+    }
+    PremiumUX.applyNavAccess(currentUser);
+    return true;
+  }
+
+  function updateRemarkSectionVisibility() {
+    confirmSection.style.display = remarkSelect.value === "CONFIRM" ? "block" : "none";
+    if (remarkSelect.value !== "CONFIRM") {
+      conversionList.innerHTML = "";
+    } else if (!conversionList.querySelector(".conversion-row")) {
+      addConversionRow({ payment_method: "" });
+    }
+    enforceConversionLimit();
+  }
+
+  remarkFilter.innerHTML = [
+    '<option value="ALL" selected>All Remarks</option>',
+    ...REMARKS.map(option => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`)
+  ].join("");
+
+  PremiumUX.initLogout();
+
+  refreshBtn.addEventListener("click", () => { clearAbcPageCache(); loadOrders({ preserveSelection: true, source: "refresh", forceFresh: true }); });
+  searchInput.addEventListener("input", debounce(() => {
+    if (!meetsSearchThreshold(searchInput.value)) return;
+    state.search = searchInput.value.trim();
+    state.page = 1;
+    loadOrders({ source: "search" });
+  }, 500));
+  agentFilter.addEventListener("change", () => {
+    state.agent = agentFilter.value;
+    state.page = 1;
+    loadOrders({ source: "filter:agent" });
+  });
+  dateMode.addEventListener("change", () => {
+    state.dateMode = dateMode.value;
+    if (state.dateMode === "WORK") {
+      state.status = "DONE";
+      statusFilter.value = "DONE";
+    } else {
+      state.status = statusFilter.value = "PENDING";
+    }
+    syncDateInputs();
+    state.page = 1;
+    loadOrders({ source: "filter:date-mode" });
+  });
+  workDateFromInput.addEventListener("change", () => {
+    state.dateFrom = workDateFromInput.value;
+    state.workDateFrom = workDateFromInput.value;
+    state.page = 1;
+    loadOrders({ source: "filter:date-from" });
+  });
+  workDateToInput.addEventListener("change", () => {
+    state.dateTo = workDateToInput.value;
+    state.workDateTo = workDateToInput.value;
+    state.page = 1;
+    loadOrders({ source: "filter:date-to" });
+  });
+  statusFilter.addEventListener("change", () => {
+    state.status = statusFilter.value;
+    state.page = 1;
+    loadOrders({ source: "filter:status" });
+  });
+  remarkFilter.addEventListener("change", () => { state.remark = remarkFilter.value; state.page = 1; loadOrders({ source: "filter:remark" }); });
+  prevPageBtn.addEventListener("click", () => {
+    if (state.page > 1) {
+      state.page--;
+      loadOrders({ preserveSelection: true, source: "pagination" });
+    }
+  });
+  nextPageBtn.addEventListener("click", () => {
+    if (state.page < totalPages) {
+      state.page++;
+      loadOrders({ preserveSelection: true, source: "pagination" });
+    }
+  });
+
+  selectAllPage.addEventListener("change", e => {
+    const keys = getVisibleOrderIds();
+    if (e.target.checked) keys.forEach(key => selectedLeadIds.add(key));
+    else keys.forEach(key => selectedLeadIds.delete(key));
+    orderList.querySelectorAll(".order-select").forEach(box => {
+      box.checked = e.target.checked;
+      box.closest(".order-card")?.classList.toggle("selected", e.target.checked);
+    });
+    setSelectionUi();
+  });
+
+  bulkAssignBtn.addEventListener("click", () => runBulkAssignment("/api/abc/assign-ticket", [...selectedLeadIds], "Assign"));
+  bulkUnassignBtn.addEventListener("click", () => runBulkAssignment("/api/abc/unassign-ticket", [...selectedLeadIds], "Unassign"));
+  clearSelectionBtn.addEventListener("click", () => {
+    selectedLeadIds.clear();
+    setSelectionUi();
+    orderList.querySelectorAll(".order-select").forEach(box => {
+      box.checked = false;
+      box.closest(".order-card")?.classList.remove("selected");
+    });
+  });
+
+  assignBtn.addEventListener("click", async () => {
+    const row = currentLeadRow();
+    if (!row || row.assigned_to_user_id) return;
+    try {
+      PremiumUX.setButtonLoading(assignBtn, true, "Assigning...");
+      const res = await apiFetch("/api/abc/assign-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_ids: [Number(row.id)] })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
+      PremiumUX.toast("Ticket assigned.", "success");
+      clearAbcPageCache();
+      await loadOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(assignBtn, false);
+    }
+  });
+
+  unassignBtn.addEventListener("click", async () => {
+    const row = currentLeadRow();
+    if (!row || !row.assigned_to_user_id) return;
+    try {
+      PremiumUX.setButtonLoading(unassignBtn, true, "Unassigning...");
+      const res = await apiFetch("/api/abc/unassign-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_ids: [Number(row.id)] })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
+      PremiumUX.toast("Ticket unassigned.", "success");
+      clearAbcPageCache();
+      await loadOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(unassignBtn, false);
+    }
+  });
+
+  saveBtn.addEventListener("click", saveCurrentOutcome);
+  addConversionBtn.addEventListener("click", () => addConversionRow({ payment_method: "" }));
+  remarkSelect.addEventListener("change", () => {
+    updateRemarkSectionVisibility();
+    const row = currentLeadRow();
+    if (row) updateDetailButtons(row);
+  });
+
+  WorkspaceUtils.initSortToggle(() => { state.page = 1; loadOrders({ source: "filter:sort" }); });
+
+  // =====================================================================
+  // Repeat Customers tab
+  // =====================================================================
+  const abcTabPanel = document.getElementById("abcTabPanel");
+  const repeatTabPanel = document.getElementById("repeatTabPanel");
+  const rcState = { page: 1, pageSize: 50, search: "", referenceDate: "", remark: "ALL", orderStatus: "ALL" };
+  let rcRows = [];
+  let rcSelectedIndex = -1;
+  let rcSelectedKey = "";
+  let rcTotalCount = 0;
+  let rcTotalPages = 1;
+  let rcLoadRequestId = 0;
+  let rcLoadAbortController = null;
+  let rcLastLoadedQuery = "";
+  let repeatTabLoaded = false;
+  let repeatTabInitialized = false;
+
+  const rcOrderList = document.getElementById("rcOrderList");
+  const rcDetailsPanel = document.getElementById("rcDetailsPanel");
+  const rcEmptyState = document.getElementById("rcEmptyState");
+  const rcQueueInfo = document.getElementById("rcQueueInfo");
+  const rcSearchInput = document.getElementById("rcSearchInput");
+  const rcReferenceDateInput = document.getElementById("rcReferenceDate");
+  const rcRemarkFilter = document.getElementById("rcRemarkFilter");
+  const rcOrderStatusFilter = document.getElementById("rcOrderStatusFilter");
+  const rcRefreshBtn = document.getElementById("rcRefreshBtn");
+  const rcPrevPageBtn = document.getElementById("rcPrevPageBtn");
+  const rcNextPageBtn = document.getElementById("rcNextPageBtn");
+  const rcAssignBtn = document.getElementById("rcAssignBtn");
+  const rcUnassignBtn = document.getElementById("rcUnassignBtn");
+  const rcSaveBtn = document.getElementById("rcSaveBtn");
+  const rcRemarkSelect = document.getElementById("rcRemarkSelect");
+  const rcOrderStatusSelect = document.getElementById("rcOrderStatusSelect");
+  const rcReasonInput = document.getElementById("rcReasonInput");
+  const rcNotesInput = document.getElementById("rcNotesInput");
+  const rcOrderStatusField = document.getElementById("rcOrderStatusField");
+  const rcReasonField = document.getElementById("rcReasonField");
+  const rcNotesField = document.getElementById("rcNotesField");
+  const rcSavedOutcome = document.getElementById("rcSavedOutcome");
+
+  function rcIsAssignedToMe(row) {
+    return Boolean(currentUser?.id && row?.repeat_customer_assigned_to_user_id && String(row.repeat_customer_assigned_to_user_id) === String(currentUser.id));
+  }
+
+  function rcIsAssignedToOther(row) {
+    return Boolean(row?.repeat_customer_assigned_to_user_id && !rcIsAssignedToMe(row));
+  }
+
+  function rcGetKey(row) {
+    return String(row?.order_id_clean || "");
+  }
+
+  function updateRcFormVisibility() {
+    const remark = rcRemarkSelect.value;
+    const orderStatus = rcOrderStatusSelect.value;
+    rcOrderStatusField.hidden = remark !== "RECEIVED";
+    rcReasonField.hidden = !(remark === "RECEIVED" && orderStatus);
+    rcNotesField.hidden = !(remark === "NOT_RECEIVED" || remark === "HOLD");
+  }
+
+  function getRcCardTags(row) {
+    const tags = [];
+    const remark = String(row.repeat_customer_remark || "").trim().toUpperCase();
+    if (!remark) tags.push('<span class="badge pending">Pending</span>');
+    else if (remark === "RECEIVED") tags.push('<span class="badge confirm">Received</span>');
+    else if (remark === "NOT_RECEIVED") tags.push('<span class="badge neutral">Not Received</span>');
+    else if (remark === "HOLD") tags.push('<span class="badge warn">Hold</span>');
+    const orderStatus = String(row.repeat_customer_order_status || "").trim().toUpperCase();
+    if (orderStatus === "ORDER_PLACED") tags.push('<span class="badge done">Order Placed</span>');
+    else if (orderStatus === "ORDER_NOT_PLACED") tags.push('<span class="badge warn">Order Not Placed</span>');
+    if (rcIsAssignedToMe(row)) tags.push('<span class="badge assigned-self">Assigned to me</span>');
+    else if (rcIsAssignedToOther(row) && currentUser?.userRole === "ADMIN") {
+      tags.push(`<span class="badge assigned-other">Assigned to ${escapeHtml(row.repeat_customer_assigned_to_name || "another agent")}</span>`);
+    }
+    return tags.join("");
+  }
+
+  function getRcCardActions(row) {
+    const assignButton = !row.repeat_customer_assigned_to_user_id && canEditWorkspace()
+      ? `<button type="button" class="cod-assignment-btn assign" data-rc-assign="1" data-order-id="${escapeHtml(rcGetKey(row))}">Assign</button>`
+      : "";
+    const unassignButton = rcIsAssignedToMe(row) && canEditWorkspace()
+      ? `<button type="button" class="cod-assignment-btn" data-rc-unassign="1" data-order-id="${escapeHtml(rcGetKey(row))}">Unassign</button>`
+      : "";
+    return [assignButton, unassignButton].join("");
+  }
+
+  function renderRcSavedOutcome(row) {
+    if (!row?.repeat_customer_remark) {
+      rcSavedOutcome.innerHTML = '<div class="history-empty">No saved outcome yet.</div>';
+      return;
+    }
+    const canDelete = currentUser?.remarkDeleteAccess === true;
+    const remark = String(row.repeat_customer_remark || "").toUpperCase();
+    const parts = [
+      `<span class="badge ${remark === "RECEIVED" ? "confirm" : "neutral"}">Call ${escapeHtml(row.repeat_customer_remark)}</span>`,
+      row.repeat_customer_order_status ? `<span class="summary-text">Re-order status - ${escapeHtml(row.repeat_customer_order_status.replace("_", " "))}</span>` : "",
+      row.repeat_customer_reason ? `<span class="summary-text">Reason - ${escapeHtml(row.repeat_customer_reason)}</span>` : "",
+      row.repeat_customer_notes ? `<span class="summary-text">Notes - ${escapeHtml(row.repeat_customer_notes)}</span>` : "",
+      `<span class="summary-text">Saved by - ${escapeHtml(row.repeat_customer_by || "-")}</span>`,
+      `<span class="summary-text">Saved at - ${escapeHtml(row.repeat_customer_at ? formatDateTime(row.repeat_customer_at) : "-")}</span>`
+    ].join(" ");
+    rcSavedOutcome.innerHTML = `
+      <div class="remark-summary remark-summary-row">
+        <div class="remark-summary-main">${parts}</div>
+        ${canDelete ? '<button type="button" class="delete-action-btn" id="rcSavedDeleteBtn">Delete</button>' : ""}
+      </div>
+    `;
+    loadRepeatCustomerHistory(row.repeat_customer_lead_id || row.lead_id || row.id);
+    const deleteBtn = document.getElementById("rcSavedDeleteBtn");
+    if (deleteBtn) deleteBtn.addEventListener("click", deleteRcOutcome);
+  }
+
+  async function loadRepeatCustomerHistory(leadId) {
+    if (!leadId) return;
+    try {
+      const res = await apiFetch(`/api/workspace/logs/${encodeURIComponent(leadId)}`);
+      const result = await res.json();
+      if (!res.ok || !result.success) return;
+      WorkspaceUtils.renderHistoryEntries(rcSavedOutcome, WorkspaceUtils.groupOrderLogsByAction(result.data || []).map(group => ({ time: group.created_at, tag: group.section, agent: group.agent, changes: group.changes })));
+    } catch (_) {}
+  }
+
+  function updateRcDetailButtons(row) {
+    const owned = rcIsAssignedToMe(row);
+    const visible = Boolean(row);
+    const assignable = visible && !row.repeat_customer_assigned_to_user_id && canEditWorkspace();
+    const unassignable = visible && owned && canEditWorkspace();
+    rcAssignBtn.disabled = !assignable;
+    rcUnassignBtn.disabled = !unassignable;
+    rcSaveBtn.disabled = !owned || !visible;
+    document.getElementById("rcSaveStatus").textContent = owned
+      ? "You can save this case."
+      : "Assign this ticket to yourself before saving.";
+    document.getElementById("rcdClaimState").textContent = row.repeat_customer_assigned_to_user_id ? (owned ? "Assigned to me" : "Assigned") : "Unassigned";
+    document.getElementById("rcdClaimHint").textContent = row.repeat_customer_assigned_to_user_id
+      ? (owned ? "You own this case and can save or unassign it." : "This case is owned by another agent.")
+      : "Assign the case before saving.";
+    document.getElementById("rcdAssignedTo").textContent = row.repeat_customer_assigned_to_name || "-";
+    document.getElementById("rcdAssignedAt").textContent = row.repeat_customer_assigned_at ? formatDateTime(row.repeat_customer_assigned_at) : "-";
+  }
+
+  function clearRcDetails() {
+    rcDetailsPanel.style.display = "none";
+    rcEmptyState.style.display = "block";
+    rcSelectedIndex = -1;
+    rcSelectedKey = "";
+  }
+
+  function populateRcDetails(row) {
+    if (!row) {
+      clearRcDetails();
+      return;
+    }
+    rcDetailsPanel.style.display = "block";
+    rcEmptyState.style.display = "none";
+    document.getElementById("rcdCustomerName").textContent = row.customer_name || "-";
+    document.getElementById("rcdPhone").textContent = row.phone || "-";
+    document.getElementById("rcdEmail").textContent = row.email || "-";
+    document.getElementById("rcdOrderId").textContent = row.order_id || row.order_id_clean || "-";
+    document.getElementById("rcdOrderDate").textContent = row.order_date ? formatDateTime(row.order_date) : "-";
+    document.getElementById("rcdLastOrderDate").textContent = row.last_order_date ? formatDateTime(row.last_order_date) : "-";
+
+    rcRemarkSelect.value = row.repeat_customer_remark || "";
+    rcOrderStatusSelect.value = row.repeat_customer_order_status || "";
+    rcReasonInput.value = row.repeat_customer_reason || "";
+    rcNotesInput.value = row.repeat_customer_notes || "";
+    updateRcFormVisibility();
+    updateRcDetailButtons(row);
+    renderRcSavedOutcome(row);
+  }
+
+  function openRcCase(index) {
+    const row = rcRows[index];
+    if (!row) return;
+    rcSelectedIndex = index;
+    rcSelectedKey = rcGetKey(row);
+    rcOrderList.querySelectorAll(".order-card").forEach(card => card.classList.toggle("active", Number(card.dataset.index) === index));
+    populateRcDetails(row);
+  }
+
+  function currentRcRow() {
+    return rcRows.find(row => rcGetKey(row) === rcSelectedKey) || rcRows[rcSelectedIndex] || null;
+  }
+
+  function updateRcStats(summary = {}) {
+    document.getElementById("rcTotalCount").textContent = Number(summary.totalCount ?? 0).toLocaleString("en-IN");
+    document.getElementById("rcPendingCount").textContent = Number(summary.pendingCount || 0).toLocaleString("en-IN");
+    document.getElementById("rcReceivedCount").textContent = Number(summary.receivedCount || 0).toLocaleString("en-IN");
+    document.getElementById("rcNotReceivedCount").textContent = Number(summary.notReceivedCount || 0).toLocaleString("en-IN");
+    document.getElementById("rcOrderPlacedCount").textContent = Number(summary.orderPlacedCount || 0).toLocaleString("en-IN");
+    document.getElementById("rcOrderNotPlacedCount").textContent = Number(summary.orderNotPlacedCount || 0).toLocaleString("en-IN");
+  }
+
+  function renderRcPagination() {
+    document.getElementById("rcPageInfo").textContent = `${rcState.page} / ${Math.max(rcTotalPages, 1)}`;
+    const from = rcTotalCount === 0 ? 0 : (rcState.page - 1) * rcState.pageSize + 1;
+    const to = Math.min(rcState.page * rcState.pageSize, rcTotalCount);
+    document.getElementById("rcPageRange").textContent = `Showing ${rcTotalCount === 0 ? 0 : `${from}-${to}`} of ${rcTotalCount.toLocaleString("en-IN")}`;
+    rcPrevPageBtn.disabled = rcState.page <= 1;
+    rcNextPageBtn.disabled = rcState.page >= rcTotalPages;
+  }
+
+  function buildRcQuery() {
+    const params = new URLSearchParams();
+    params.set("page", rcState.page);
+    params.set("pageSize", rcState.pageSize);
+    params.set("sortDir", WorkspaceUtils.getSortDir());
+    if (rcState.referenceDate) params.set("referenceDate", rcState.referenceDate);
+    if (rcState.search) params.set("search", rcState.search);
+    if (rcState.remark !== "ALL") params.set("remarkFilter", rcState.remark);
+    if (rcState.orderStatus !== "ALL") params.set("orderStatusFilter", rcState.orderStatus);
+    return params.toString();
+  }
+
+  async function loadRcOrders({ preserveSelection = false, focusKey = "", fallbackIndex = -1, scrollTop = null, source = "unknown", forceFresh = false } = {}) {
+    const query = buildRcQuery();
+    if (!forceFresh && query === rcLastLoadedQuery) return;
+    const requestId = ++rcLoadRequestId;
+    if (rcLoadAbortController) rcLoadAbortController.abort();
+    const abortController = new AbortController();
+    rcLoadAbortController = abortController;
+
+    PremiumUX.setSectionLoading(rcOrderList, true, "Loading repeat customers...");
+    rcOrderList.innerHTML = '<div class="list-empty">Loading repeat customers...</div>';
+    try {
+      const res = await apiFetch(`/api/repeat-customers/orders?${query}`, { signal: abortController.signal });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Failed to load repeat customers");
+      if (requestId !== rcLoadRequestId) return;
+      rcLastLoadedQuery = query;
+
+      rcRows = result.data || [];
+      rcTotalCount = result.totalCount || 0;
+      rcTotalPages = result.totalPages || (rcTotalCount > 0 ? Math.ceil(rcTotalCount / rcState.pageSize) : 1);
+      rcState.page = result.page || rcState.page;
+
+      updateRcStats(result.summary || {});
+      renderRcPagination();
+
+      if (!rcRows.length && rcState.page > 1) {
+        rcState.page--;
+        return await loadRcOrders({ preserveSelection, focusKey, fallbackIndex, scrollTop, source: "empty-page-fallback", forceFresh: true });
+      }
+
+      if (!rcRows.length) {
+        rcOrderList.innerHTML = '<div class="list-empty">No repeat customers match these filters for this cohort.</div>';
+        clearRcDetails();
+        return;
+      }
+
+      const previouslySelected = preserveSelection ? rcSelectedKey : "";
+      if (!preserveSelection) {
+        rcSelectedKey = "";
+        rcSelectedIndex = -1;
+      }
+
+      rcOrderList.innerHTML = rcRows.map((row, index) => `
+        <div class="order-card ${index === rcSelectedIndex ? "active" : ""}" data-index="${index}">
+          <div class="order-top">
+            <strong>${escapeHtml(row.customer_name || row.phone || "-")}</strong>
+            <div class="order-top-actions">
+              ${getRcCardTags(row)}
+              ${getRcCardActions(row)}
+            </div>
+          </div>
+          <div class="muted">
+            Order ID: ${escapeHtml(row.order_id || row.order_id_clean || "-")}<br>
+            Last Order (IST): ${escapeHtml(row.last_order_date ? formatDateTime(row.last_order_date) : "-")}<br>
+            Phone: ${escapeHtml(row.phone || "-")} | Email: ${escapeHtml(row.email || "-")}
+          </div>
+        </div>
+      `).join("");
+
+      rcOrderList.querySelectorAll(".order-card").forEach(card => {
+        card.addEventListener("click", () => openRcCase(Number(card.dataset.index)));
+      });
+
+      rcOrderList.querySelectorAll("[data-rc-assign='1']").forEach(btn => {
+        btn.addEventListener("click", async event => {
+          event.stopPropagation();
+          const orderId = btn.dataset.orderId;
+          if (!orderId) return;
+          try {
+            PremiumUX.setButtonLoading(btn, true, "Assigning...");
+            const res = await apiFetch("/api/repeat-customers/assign-ticket", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ order_id_clean: [orderId] })
+            });
+            const result = await res.json();
+            if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
+            PremiumUX.toast("Ticket assigned.", "success");
+            await loadRcOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
+          } catch (err) {
+            PremiumUX.toast(err.message, "error");
+          } finally {
+            PremiumUX.setButtonLoading(btn, false);
+          }
+        });
+      });
+
+      rcOrderList.querySelectorAll("[data-rc-unassign='1']").forEach(btn => {
+        btn.addEventListener("click", async event => {
+          event.stopPropagation();
+          const orderId = btn.dataset.orderId;
+          if (!orderId) return;
+          try {
+            PremiumUX.setButtonLoading(btn, true, "Unassigning...");
+            const res = await apiFetch("/api/repeat-customers/unassign-ticket", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ order_id_clean: [orderId] })
+            });
+            const result = await res.json();
+            if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
+            PremiumUX.toast("Ticket unassigned.", "success");
+            await loadRcOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
+          } catch (err) {
+            PremiumUX.toast(err.message, "error");
+          } finally {
+            PremiumUX.setButtonLoading(btn, false);
+          }
+        });
+      });
+
+      let nextIndex = -1;
+      if (focusKey) nextIndex = rcRows.findIndex(row => rcGetKey(row) === focusKey);
+      if (nextIndex === -1 && previouslySelected) nextIndex = rcRows.findIndex(row => rcGetKey(row) === previouslySelected);
+      if (nextIndex === -1 && fallbackIndex >= 0) nextIndex = Math.min(fallbackIndex, rcRows.length - 1);
+      openRcCase(nextIndex >= 0 ? nextIndex : 0);
+      if (typeof scrollTop === "number") rcOrderList.scrollTop = scrollTop;
+    } catch (err) {
+      if (err?.name === "AbortError" || requestId !== rcLoadRequestId) return;
+      rcOrderList.innerHTML = `<div class="list-empty">${escapeHtml(err.message)}</div>`;
+      clearRcDetails();
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      if (rcLoadAbortController === abortController) {
+        rcLoadAbortController = null;
+        PremiumUX.setSectionLoading(rcOrderList, false);
+      }
+    }
+  }
+
+  async function rcAssignCurrent() {
+    const row = currentRcRow();
+    if (!row || row.repeat_customer_assigned_to_user_id) return;
+    try {
+      PremiumUX.setButtonLoading(rcAssignBtn, true, "Assigning...");
+      const res = await apiFetch("/api/repeat-customers/assign-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_id_clean: [rcGetKey(row)] })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
+      PremiumUX.toast("Ticket assigned.", "success");
+      await loadRcOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(rcAssignBtn, false);
+    }
+  }
+
+  async function rcUnassignCurrent() {
+    const row = currentRcRow();
+    if (!row || !row.repeat_customer_assigned_to_user_id) return;
+    try {
+      PremiumUX.setButtonLoading(rcUnassignBtn, true, "Unassigning...");
+      const res = await apiFetch("/api/repeat-customers/unassign-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_id_clean: [rcGetKey(row)] })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
+      PremiumUX.toast("Ticket unassigned.", "success");
+      await loadRcOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(rcUnassignBtn, false);
+    }
+  }
+
+  async function saveRcOutcome() {
+    const row = currentRcRow();
+    if (!row) return;
+    const owned = rcIsAssignedToMe(row);
+    if (!owned) {
+      PremiumUX.toast("Assign this ticket to yourself before saving.", "error");
+      return;
+    }
+    const remark = rcRemarkSelect.value;
+    const orderStatus = rcOrderStatusSelect.value;
+    const reason = rcReasonInput.value.trim();
+    const notes = rcNotesInput.value.trim();
+    if (!remark) {
+      PremiumUX.toast("Select whether the call was received.", "error");
+      return;
+    }
+    if (remark === "RECEIVED") {
+      if (!orderStatus) {
+        PremiumUX.toast("Select whether they re-ordered.", "error");
+        return;
+      }
+      if (!reason) {
+        PremiumUX.toast("Enter a reason.", "error");
+        return;
+      }
+    } else if (!notes) {
+      PremiumUX.toast(`Enter call notes for ${remark === "HOLD" ? "Hold" : "Not Received"}.`, "error");
+      return;
+    }
+    const payload = {
+      order_id_clean: rcGetKey(row),
+      remark,
+      order_status: remark === "RECEIVED" ? orderStatus : "",
+      reason: remark === "RECEIVED" ? reason : "",
+      notes: remark === "NOT_RECEIVED" || remark === "HOLD" ? notes : ""
+    };
+    const previousKey = rcGetKey(row);
+    const previousIndex = rcSelectedIndex;
+    const previousScrollTop = rcOrderList.scrollTop;
+    try {
+      PremiumUX.setButtonLoading(rcSaveBtn, true, "Saving...");
+      const res = await apiFetch("/api/repeat-customers/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
+      PremiumUX.toast("Outcome saved.", "success");
+      const nextRow = rcRows[previousIndex + 1] || rcRows[previousIndex - 1] || null;
+      const nextFocusKey = nextRow ? rcGetKey(nextRow) : "";
+      await loadRcOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop, source: "save", forceFresh: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(rcSaveBtn, false);
+    }
+  }
+
+  async function deleteRcOutcome() {
+    const row = currentRcRow();
+    if (!row) return;
+    const owned = rcIsAssignedToMe(row);
+    if (!owned) {
+      PremiumUX.toast("Assign this ticket to yourself before deleting.", "error");
+      return;
+    }
+    if (!window.confirm("Delete the saved Repeat Customers outcome for this order?")) return;
+    const previousIndex = rcSelectedIndex;
+    const previousScrollTop = rcOrderList.scrollTop;
+    try {
+      const deleteButton = document.getElementById("rcSavedDeleteBtn");
+      if (deleteButton) PremiumUX.setButtonLoading(deleteButton, true, "Deleting...");
+      const res = await apiFetch("/api/repeat-customers/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_id_clean: rcGetKey(row) })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
+      PremiumUX.toast("Outcome deleted.", "success");
+      await loadRcOrders({ fallbackIndex: previousIndex, scrollTop: previousScrollTop, source: "delete", forceFresh: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      const deleteButton = document.getElementById("rcSavedDeleteBtn");
+      if (deleteButton) PremiumUX.setButtonLoading(deleteButton, false);
+    }
+  }
+
+  function initRepeatTab() {
+    if (repeatTabInitialized) return;
+    repeatTabInitialized = true;
+    if (!rcState.referenceDate) rcState.referenceDate = formatDateInputValue();
+    rcReferenceDateInput.value = rcState.referenceDate;
+    rcQueueInfo.textContent = `Cohort: last order on ${shiftDateKey(rcState.referenceDate, -60)} (IST)`;
+    loadRcOrders({ source: "initial" });
+  }
+
+  function switchWorkspaceTab(tab) {
+    const isRepeat = tab === "repeat";
+    abcTabPanel.hidden = isRepeat;
+    repeatTabPanel.hidden = !isRepeat;
+    document.querySelectorAll(".workspace-tabs .tab-btn").forEach(btn => {
+      const active = btn.dataset.workspaceTab === tab;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    if (isRepeat && !repeatTabLoaded) {
+      repeatTabLoaded = true;
+      initRepeatTab();
+    }
+  }
+
+  document.querySelectorAll(".workspace-tabs .tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => switchWorkspaceTab(btn.dataset.workspaceTab));
+  });
+
+  rcRefreshBtn.addEventListener("click", () => loadRcOrders({ preserveSelection: true, source: "refresh", forceFresh: true }));
+  rcSearchInput.addEventListener("input", debounce(() => {
+    if (!meetsSearchThreshold(rcSearchInput.value)) return;
+    rcState.search = rcSearchInput.value.trim();
+    rcState.page = 1;
+    loadRcOrders({ source: "search" });
+  }, 500));
+  rcReferenceDateInput.addEventListener("change", () => {
+    rcState.referenceDate = rcReferenceDateInput.value || formatDateInputValue();
+    rcReferenceDateInput.value = rcState.referenceDate;
+    rcState.page = 1;
+    rcQueueInfo.textContent = `Cohort: last order on ${shiftDateKey(rcState.referenceDate, -60)} (IST)`;
+    loadRcOrders({ source: "filter:reference-date", forceFresh: true });
+  });
+  rcRemarkFilter.addEventListener("change", () => {
+    rcState.remark = rcRemarkFilter.value;
+    rcState.page = 1;
+    loadRcOrders({ source: "filter:remark" });
+  });
+  rcOrderStatusFilter.addEventListener("change", () => {
+    rcState.orderStatus = rcOrderStatusFilter.value;
+    rcState.page = 1;
+    loadRcOrders({ source: "filter:order-status" });
+  });
+  rcPrevPageBtn.addEventListener("click", () => {
+    if (rcState.page > 1) {
+      rcState.page--;
+      loadRcOrders({ preserveSelection: true, source: "pagination" });
+    }
+  });
+  rcNextPageBtn.addEventListener("click", () => {
+    if (rcState.page < rcTotalPages) {
+      rcState.page++;
+      loadRcOrders({ preserveSelection: true, source: "pagination" });
+    }
+  });
+  rcAssignBtn.addEventListener("click", rcAssignCurrent);
+  rcUnassignBtn.addEventListener("click", rcUnassignCurrent);
+  rcSaveBtn.addEventListener("click", saveRcOutcome);
+  rcRemarkSelect.addEventListener("change", () => {
+    if (rcRemarkSelect.value !== "RECEIVED") rcOrderStatusSelect.value = "";
+    if (rcRemarkSelect.value === "") {
+      rcOrderStatusSelect.value = "";
+      rcReasonInput.value = "";
+      rcNotesInput.value = "";
+    }
+    updateRcFormVisibility();
+    const row = currentRcRow();
+    if (row) updateRcDetailButtons(row);
+  });
+  rcOrderStatusSelect.addEventListener("change", updateRcFormVisibility);
+
+  (async () => {
+    const ok = await loadCurrentUser();
+    if (!ok) return;
+    resetDateFilters();
+    state.search = "";
+    state.agent = "ALL";
+    state.dateMode = "LEAD";
+    state.status = "PENDING";
+    state.remark = "ALL";
+    agentFilter.value = "ALL";
+    dateMode.value = "LEAD";
+    remarkFilter.value = "ALL";
+    statusFilter.value = "PENDING";
+    searchInput.value = "";
+    syncDateInputs();
+    await loadOrders({ source: "initial" });
+  })();
+</script>
+</body>
+</html>
+
+
+

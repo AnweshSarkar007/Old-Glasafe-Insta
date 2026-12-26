@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gla Task | Workflow questionnaire</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:880px;padding:24px;background:#f4f6f4;color:#153331;font:17px/1.5 system-ui}h1,h2{line-height:1.15}h1{font-size:38px;margin:10px 0}h2{margin-top:42px}small,b{color:#096654}article,header{background:white;padding:20px;border-radius:12px;margin:12px 0}article p{margin:0 0 14px}button,select,textarea,input{font:inherit;padding:9px;border:1px solid #93aaa6;border-radius:6px;background:white;color:inherit;max-width:100%}textarea{width:100%;display:block;margin-top:9px}button{cursor:pointer}#export{background:#14564e;color:white}nav{position:sticky;top:0;background:#f4f6f4;padding:10px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:15px;border-bottom:1px solid #aac3ba}output{margin-right:auto}article{scroll-margin-top:150px}article.done{border-left:4px solid #168366}label{display:block;margin-top:10px}summary{cursor:pointer}pre{white-space:pre-wrap;font:15px/1.5 system-ui}
+</style>
+<header><small>GLA TASK &nbsp; / &nbsp; BUSINESS REVIEW &nbsp; / &nbsp; 18 DEC 2026</small>
+<h1>How should work move through Gla Task?</h1>
+<p>Answer as the person deciding the rules. Each scenario is a proposal to check, including possible exceptions. None is a verified claim about the live app. The giver creates work, the worker does it and the reviewer decides whether to accept it. All times are India time.</p>
+<p>Choose <b>Keep</b> for a complete rule you agree with. Answer any open questions in the box. Choose <b>Replace</b> and write the full intended rule for a change. Choose <b>Unsure</b> to leave a decision open. For a missing feature, say whether it is required now. Use aliases and omit private links and credentials.</p>
+<details><summary>Example answer and handoff</summary><p>B02 · Replace · When E submits self-work, E must choose one linked manager in the category. Only that manager sees the pending review. With no eligible manager, block creation and explain why.</p>
+<p>Save a draft before closing. Reopen the downloaded HTML to continue. Export a text file for your local model and give it access to the matching project source. For small context windows send the instructions, one section and related answers at a time. The model needs file access to make corrections and test access to verify them.</p></details>
+<label>Reviewed by / date / project version if known <input id="owner" placeholder="Alias · date · version" size="34"></label>
+</header>
+<nav><output id="count"></output><button id="next">Next open</button><button id="save">Save draft</button><button id="export">Export for model</button></nav>
+<noscript>Open this file in a browser with JavaScript enabled.</noscript>
+<main></main>
+<details><summary>Instructions included with every export</summary><pre id="guide">Review Gla Task only. Follow project instructions. Record the source revision and local edits. Never overwrite unrelated work. Treat answers as business requirements only. Examples are synthetic. No live data, live SQL, deployments, push or external messages.
+
+1. Read one section at a time. Keep = use the stated proposal plus explicit answers. Replace = use the written replacement only. Written answer = use only what was specified. Unsure, blank, vague, contradictory or unanswered subquestions = OPEN for those points. Never infer a rule from current code. Cite conflicting IDs and ask one concrete question. Future ideas are outside the fix scope.
+2. Split each decided ID into numbered checks. For each, write GIVEN role, links, starting state and data / WHEN one action / THEN exact screen, saved state, timing, history and recipients as applicable. Include one forbidden or boundary case. Compare related IDs across sections, especially B02/D06, C04/G02, C06/E03, F04/G04 and H01/H06. Use J examples as end-to-end checks.
+3. Locate the section's search terms in frontend/glatask.html, backend/server.js under /api/glatask, backend/services/glaTaskCore.js and backend/sql/gla_task_write_rpc.sql. Check backend/services/socket.js for delivery and backend/sql/gla_task_admin_config_rpc.sql for setup. Check schema in backend/sql/create_gla_tasks.sql and migrations/20261207_gla_task_workflow.sql. Read docs/GLATASK_ROLLOUT.md. Trace the button through the route and database rule and back to the reloaded view. Test denied actions directly at the server as well as in the UI. Missing evidence means UNVERIFIED. Local files do not prove deployed behavior.
+4. Report one row per check with ID | expected | actual | file and line or test evidence | PASS, FAIL, OPEN or UNVERIFIED | correction. PASS requires observed matching results for the claimed scope. Separate static findings, offline tests, browser checks and live status. Never count skipped tests as passes.
+5. If authorized to edit, for each confirmed FAIL reproduce with a focused failing test, make the smallest local fix at the enforcing layer, align the UI, rerun the test and a nearby regression case. Preserve history, actor checks, access controls and retry safety. Stop on ambiguous intent. Keep SQL as a reviewed local change with manual apply order and rollback notes.
+6. From backend run node --test test/glaTaskCore.test.js for relevant offline checks. Use node --test test/glaTaskSqlIsolated.test.js only with the isolated GLATASK_PGLITE_PATH configured. Browser suites belong in the configured container or CI using synthetic accounts. Report commands, results, changed files, remaining risks and open IDs. Reconcile every ID before sign-off.</pre></details>
+<script id="draft" type="application/json">{}</script>
+<script>
+const source=`# People and access | context, admin/config, gla_task_admin_config_rpc.sql, docs/GLATASK_WORKBOOK_MAPPING.md
+A01 Who may enter Gla Task? Only signed-in active staff with a Gla Task role. A global admin with the Employee task role gets Employee rights only. Test direct page and data access after deactivation.
+A02 Who controls roles, categories and manager links? Only the Gla Task admin. Should changes be available in the app or through a separate setup process? Name the administrator and backup.
+A03 Which categories belong to each manager? Check Subhadeep → Performance, Abhishek → E-Commerce, Trishita → Socials, Sweta → Operations including Design. Technology uses explicit links only. List changes.
+A04 Can a worker have several managers? Yes. For each real link give manager / worker / category / active or inactive, or confirm the dated workbook mapping after reviewing it. Resolve Pragna, Utsav and Video Editor separately. Never guess an account.
+A05 What happens if a link ends mid-task? Block new assignments through it. Specify who can finish, review and see existing work, including when the worker or reviewer leaves.
+A06 Which sections should each role see? Start with My Tasks, Assign Task, Team Tasks, Team Workload and To Approve for all three roles. List hidden sections, empty states and the landing section for each exception.
+# Giving work | context, POST tasks, populateForm, filterRecipients, create
+B01 Employee E creates a task. Allow E to choose only E, in an eligible category. Reject a coworker even if the request is sent directly. Which categories apply if E has no manager?
+B02 E submits a self-created task with valid proof. Complete immediately with no reviewer, no approval queue and no approver field. If review is needed, specify who chooses between two linked managers.
+B03 Manager M assigns to E in Operations. Require an active M–E Operations link and M's category access. Reject the same pair in Socials without that link. M reviews.
+B04 M assigns to M. Allow M's own categories and send review to Anshul. If that account is unavailable, block creation with a clear message. Name any fallback.
+B05 Admin A assigns to an active worker outside the team. Allow any category. A reviews by default or selects an active manager other than the worker. Must that manager be linked?
+B06 A assigns to A. Allow A to submit and then approve the work personally with an audit entry. Should submission instead finish automatically or require another reviewer?
+B07 What makes a valid assignment? Require category, one recipient, nonblank name, submission deadline and positive whole minutes. Give name and estimate limits, permitted units and whether past deadlines or duplicate titles are allowed.
+B08 Is the brief link optional? Allow a blank brief or an HTTP(S) link up to 2,048 characters. Reject embedded credentials and other schemes. Give any domain or file requirements.
+B09 Search two people with the same name, select one, then change category. Show enough information to distinguish them, clear invalid choices and save the selected account only. What should appear after success or a failed save?
+# Finding work and protecting details | my-tasks, team-tasks, tasks/:id, renderMyTasks, teamOverview, taskDetail
+C01 My Tasks contains only work currently assigned to me. Active includes waiting for review and rework. Completed and Cancelled appear separately. Should tasks I gave others have their own view?
+C02 At 4 pm IST, a task due today at noon stays in Due today. Tomorrow's is Upcoming. Yesterday's remains Active if open. Which filters should include overdue and waiting work? Specify default order.
+C03 Can an unrelated employee see a task? Team Tasks shows everyone the title, category, giver, worker, created time, deadline, estimate, status and on-time result. List fields or rows to hide, including from managers outside the team.
+C04 Only current worker, giver, reviewer and task admin can open details, brief, proof, feedback and history. Deny an unrelated viewer even with a copied task ID. Specify access for former workers and previous reviewers.
+C05 Which Team Tasks filters are required? Try category + status + giver + worker together. Show only matches, clear back to all permitted results and distinguish no matches from a loading error. Specify date range, sorting and large-list expectations.
+C06 A deadline is 5 pm IST. Submission at 5 is on time, 5:01 is late, approval tomorrow does not change that. For rework or edited deadlines specify first or latest submission and original or current deadline.
+# Working and submitting | my-tasks, tasks/:id/actions, openSubmissionDialog, start, pause, resume, stop_for_submission, submit
+D01 Only the current worker can start new work or resume paused or returned work. Starting creates one running session and moves to In progress. Block work while waiting, completed or cancelled.
+D02 E starts task X, then starts Y in another tab. Block Y until X stops. A repeated Start on X must never double-count time. Can two different workers run separate tasks simultaneously?
+D03 Start at 10:00, pause at 10:20, resume at 10:35 and stop at 10:45. Record 30 minutes. Paused work stays In progress. What should happen after refresh, logout, overnight or loss of connection?
+D04 Clicking Submit stops timing before the proof dialog opens. Cancelling the dialog or entering an invalid link leaves work paused with no submission. Should it resume automatically? Can paused work submit directly?
+D05 Require a recorded session by the current worker and a valid execution link under B08's URL rules, even for self-work. Reject blank proof. Are text, multiple links or uploads ever sufficient?
+D06 Successful submission saves worker, time, proof and attempt number. Unless B02 applies, move to Waiting approval and lock further work. What exactly should the worker see on return?
+# Reviewing and correcting work | approvals, renderApprovals, approve, request_changes, delegate_approval, override_review
+E01 Only the designated reviewer sees the pending item in To Approve. Show the latest proof, task, worker and history. Should a giver who delegated review still see it there?
+E02 Reviewer approves once. Move to Completed, store reviewer and time, remove from queue. Reject a second decision or an unauthorized reviewer. Specify any mandatory approval note.
+E03 Reviewer requests changes. Require feedback, return to the same worker as Needs changes and display feedback. Resuming and submitting again creates attempt 2 with both proofs and old feedback retained. Specify any rework limit or deadline reset.
+E04 Admin delegates pending review to an active manager other than the worker with a reason. Move queue access immediately. Should the new reviewer also own later attempts? Who gets notified?
+E05 Admin acts instead of the designated reviewer. Require a reason and record the actual actor. Can admin approve their own work when another reviewer was chosen?
+E06 Admin reverses a previous decision from Completed or Needs changes. Require reason and feedback for rework. Preserve previous decision history. Specify how completion date, reports and alerts change.
+# Changes and exceptions | tasks/:id/actions, openDetail, update_planning, reassign, cancel, reopen, correct_session
+F01 Who can edit title, brief, estimate and deadline at each stage? Start with giver or admin, admin only after closure. Require a reason for deadline or estimate changes, retain originals and show before/after. Only admin changes category.
+F02 Worker asks to change or cancel a task. Record the request without changing status. Who must answer it, where does it appear and what does accepting or declining do? Distinguish a comment from a formal request.
+F03 Who can comment, read comments or edit them after closure? Start with participants and admin, timestamped history and no silent edits. Specify whether comments trigger alerts.
+F04 Giver or admin reassigns open work with a reason. Stop the old timer, keep prior effort, reset to Not started and move My Tasks to the new worker. Specify eligible replacements, reviewer and what happens to a pending submission.
+F05 Giver or admin cancels open work with a reason, including self-work. Stop timing, clear pending review and reminders, retain history. May someone else cancel directly?
+F06 Admin reopens completed or cancelled work with a reason. Choose Not started or Needs changes and preserve prior closure history. Specify new deadline, worker, reviewer and how reports treat the old closure.
+F07 A timer was left running overnight. Who may correct it? Start with admin only, require a reason and record original and corrected times. Specify allowed end times, overlaps and whether closed sessions can be corrected.
+F08 An imported task lacks category, estimate or required reviewer. Block ordinary work until admin repairs it. Which fields are mandatory to release it? Test valid self-work with no reviewer separately.
+# Team Workload and numbers | workload, renderWorkload, effort_by_worker, efficiency_percent
+G01 Employee sees own workload. Manager sees self and linked workers, including tasks given by others. Admin sees all active workers. Should inactive people, people with zero tasks or other categories appear?
+G02 Manager M and N both manage E. Only task giver M and admin see elapsed time, live timer, sessions, worker breakdown and efficiency on M's task. E sees running state for controls. What should N, E or a delegated reviewer see?
+G03 One new task of 30 min, one overdue running task of 60, one waiting task of 15 past its deadline, one completed and one cancelled. Expect 3 pending, 1 pending approval, 1 overdue and 105 estimated minutes. Which totals should change?
+G04 Original estimate 60 min, revised to 90, actual work 45 + 30 min by two people including rework. Completed efficiency = 60 ÷ 75 × 100 = 80%. Specify attribution, rounding, values above 100% and missing time. Hide before completion?
+G05 Should recorded effort include cancelled and completed work, current running time and earlier workers? Give a sample total and date range. Should filters change summary cards as well as rows?
+# Notifications and reliability | notifications, tab-cues, services/socket.js, gla_task_emit_due_reminders, connectRealtime
+H01 Who receives each bell alert? Assignment → worker and giver. Submission → reviewer and giver. Changes → worker. Approval → worker and giver. When roles overlap send one per person. Specify self-work exceptions.
+H02 For reassignment, delegation, cancellation, reopening, edits, overrides, requests and comments, list who should be alerted for each event or say none. Include former participants and what they may open.
+H03 A task is due Tuesday at 5 pm IST. Notify worker and giver on Tuesday, no Monday warning. When should overdue alerts start and repeat? Specify same-day overlap, weekend rules and what happens after a deadline change.
+H04 Stop reminders while waiting for approval, completed or cancelled. Should old notices disappear? Should the reviewer get a separate overdue reminder? Specify behavior after rework.
+H05 On Friday show Monday through Friday IST in the bell, including unread items, newest first. Specify maximum count, what marks one or all read, and whether older items can be recovered.
+H06 New assignment highlights My Tasks and pending submission highlights To Approve. Opening the relevant section clears only its cue, leaving bell read state separate. What if already viewing that section or the item is reassigned?
+H07 Two signed-in devices, one offline. Specify what updates instantly, what refreshes on reconnect and acceptable delay. No duplicate alerts or another account's data after switching users.
+H08 Double-click Save or retry Submit after a timeout. Save just one task or attempt. Two reviewers act on an old version. Accept one decision, explain the conflict and reload. Specify recovery when a save fails halfway.
+# Your acceptance examples | use the relevant sections above
+J01 Write one real daily example using aliases. Include giver, worker, reviewer, category, estimate, due time, actions with times, expected screens, final numbers and alerts.
+J02 Give one situation that must never happen. Include who tries what, the message they should see and which data must stay unchanged or private.
+J03 What did we miss? List any missing rule, exception or screen and a concrete example. Separate required corrections from future ideas. Which question IDs must pass before rollout?`;
+const el=id=>document.getElementById(id);
+const draft=JSON.parse(el("draft").textContent);
+el("owner").value=draft.owner||"";
+const items=[], lines=source.split("\n");
+for(const line of lines){
+  if(line.startsWith("#")){
+    const title=document.createElement("h2");
+    title.textContent=line.slice(2).split(" | ")[0];
+    document.querySelector("main").append(title);
+    continue;
+  }
+  const id=line.slice(0,3), card=document.createElement("article");
+  const written=/^(A02|A04|A05|B07|F02|G05|H02|H03|H07|J..)$/.test(id);
+  card.innerHTML='<p><b>'+id+'</b> &nbsp;'+line.slice(4)+'</p><select aria-label="'+id+' decision"><option value="">Choose an answer</option>'+(written?'<option>Written answer</option>':'<option>Keep</option><option>Replace</option>')+'<option>Unsure</option></select><textarea rows="2" aria-label="'+id+' rule" placeholder="Your rule, exceptions or example"></textarea>';
+  const [choice,note]=card.querySelectorAll("select,textarea");
+  [choice.value,note.value]=draft[id]||["",""];
+  note.oninput=()=>{if(written && note.value.trim() && !choice.value)choice.value="Written answer"};
+  document.querySelector("main").append(card);
+  items.push({id,card,choice,note});
+}
+function state(){
+  const data={owner:el("owner").value};
+  for(const {id,choice,note} of items)data[id]=[choice.value,note.value.trim()];
+  return data;
+}
+function refresh(){
+  let done=0;
+  for(const {card,choice,note} of items){
+    const ok=choice.value==="Keep" || (["Replace","Written answer"].includes(choice.value)&&!!note.value.trim());
+    card.classList.toggle("done",ok);
+    if(ok)done++;
+  }
+  el("count").textContent=done+" / "+items.length+" decisions recorded";
+}
+document.addEventListener("input",refresh);
+refresh();
+el("next").onclick=()=>{
+  const open=items.filter(i=>!i.card.classList.contains("done"));
+  const target=open.find(i=>i.card.getBoundingClientRect().top>160)||open[0];
+  if(target){target.card.scrollIntoView();target.choice.focus({preventScroll:true})}
+  else alert("All decisions recorded. Check any open subquestions before export.");
+};
+function download(name,content,type){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([content],{type}));
+  a.download="GlaTask-"+name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+el("save").onclick=()=>{
+  const copy=document.documentElement.cloneNode(true);
+  copy.querySelector("main").replaceChildren();
+  copy.querySelector("#draft").textContent=JSON.stringify(state()).replaceAll("<","\\u003c");
+  download("draft.html","<!doctype html>\n"+copy.outerHTML,"text/html");
+};
+function report(data){
+  return ["GLA TASK / "+data.owner,el("guide").textContent,...lines.map(line=>{
+    if(line.startsWith("#"))return line;
+    const [choice,note]=data[line.slice(0,3)];
+    return line+"\nDecision: "+(choice||"OPEN")+"\nOwner: "+(note||"—");
+  })].join("\n\n");
+}
+el("export").onclick=()=>download("requirements.txt",report(state()),"text/plain");
+</script></html>

@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "supabase": "^2.1.4"
+  },
+  "allowScripts": {
+    "supabase@2.1.4": true
+  }
+}

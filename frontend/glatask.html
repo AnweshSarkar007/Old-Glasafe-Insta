@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <script src="./js/session-guard.js?v=20260915"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GlaTask | My Tasks</title>
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20261022">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: #18334a; background: #fff; font-family: Arial, sans-serif; }
+    .task-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: calc(100vh - 58px); }
+    .task-sidebar { padding: 26px 12px; border-right: 2px solid #f04444; }
+    .welcome { margin: 0 10px 20px; font-size: 24px; line-height: 1.3; }
+    .side-button { display: block; width: 100%; margin: 8px 0; padding: 12px 14px; border: 1px solid #d7e0e8; border-radius: 9px; background: #fff; color: #294963; font-size: 15px; text-align: left; }
+    .side-button[aria-current="page"] { border-color: #0b94b4; background: #effafd; color: #087d99; font-weight: 700; }
+    .side-button.section-button--unseen { border-color: #e9aaaa; background: #fdeaea; color: #8f2525; }
+    .side-button:disabled { cursor: not-allowed; opacity: .58; }
+    main { min-width: 0; padding: 24px 30px; }
+    h1 { margin: 0 0 8px; color: #18334a; font-size: 25px; }
+    .date-note { margin: 0 0 22px; color: #657d90; font-size: 13px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+    .tab { padding: 11px 14px; border: 1px solid #d8e3ea; border-radius: 7px; background: #fff; color: #34566f; cursor: pointer; }
+    .tab[aria-selected="true"] { border-color: #0b94b4; background: #effafd; color: #087d99; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; min-width: 900px; border-collapse: collapse; font-size: 13px; }
+    th { padding: 13px 10px; color: #536f84; font-weight: 600; text-align: left; white-space: nowrap; }
+    td { padding: 17px 10px; border-bottom: 1px solid #e7edf1; vertical-align: top; }
+    tbody tr:nth-child(odd) { background: #edf8fb; }
+    #myTasksView tbody td { border-bottom: 0; }
+    #myTasksView tbody tr { transition: background-color .14s ease; }
+    #myTasksView tbody tr:hover { background: #e2f4f8; }
+    .task-name { color: #203e55; font-weight: 700; }
+    .subline { display: block; margin-top: 6px; color: #627b8e; }
+    .task-link { color: #28789b; }
+    .execution-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+    .execution-button { padding: 7px 11px; border: 1px solid #0b94b4; border-radius: 6px; background: #fff; color: #087d99; font: inherit; cursor: pointer; }
+    .execution-button--submit { background: #0b94b4; color: #fff; }
+    .execution-button:disabled { cursor: not-allowed; opacity: .55; }
+    .field-input { width: 100%; min-width: 135px; padding: 9px 10px; border: 1px solid #d2dee6; border-radius: 6px; background: #fff; color: #203e55; font: inherit; }
+    .field-input:focus { outline: 2px solid #8ad5e5; outline-offset: 1px; }
+    .field-input[aria-invalid="true"] { border-color: #b33a31; }
+    .field-error { display: block; min-height: 13px; margin-top: 4px; color: #a63232; font-size: 11px; }
+    .field-input[readonly] { background: #f3f7f9; color: #657d90; }
+    .estimate-input { display: flex; align-items: center; gap: 6px; min-width: 140px; }
+    .estimate-input .field-input { min-width: 90px; }
+    .estimate-input span { color: #657d90; }
+    .assign-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+    .assign-heading h1 { margin: 0; }
+    .add-task-button { white-space: nowrap; }
+    .add-task-button span { margin-right: 5px; font-size: 18px; line-height: 0; }
+    .assignment-form-panel { margin: 18px 0 22px; padding: 12px 14px; border: 1px solid #cde6ed; border-radius: 10px; background: #f3fbfd; }
+    .assignment-form-panel[hidden] { display: none; }
+    .field-hint { display: block; min-width: 145px; margin-top: 5px; color: #657d90; font-size: 11px; }
+    .form-context, .filter-row, .summary-row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 14px 0; }
+    .form-context label, .filter-row label { display: grid; gap: 6px; color: #536f84; font-size: 12px; font-weight: 600; }
+    .form-context [hidden] { display: none !important; }
+    .form-context .field-input, .filter-row .field-input { min-width: 190px; }
+    .recipient-picker { position: relative; min-width: 185px; }
+    .recipient-picker > .field-input { width: 100%; min-width: 0; padding-right: 30px; padding-left: 36px; }
+    .recipient-toggle { position: absolute; top: 17.5px; left: 6px; right: auto; display: grid; place-items: center; width: 22px !important; min-width: 22px !important; height: 22px !important; min-height: 22px !important; margin: 0; padding: 0 !important; border: 0; border-radius: 4px; background: transparent !important; color: #111; cursor: pointer; transform: translateY(-50%); }
+    .recipient-toggle:hover, .recipient-toggle:focus-visible, .recipient-toggle:active { background: transparent !important; color: #111; transform: translateY(-50%) !important; box-shadow: none !important; }
+    .recipient-toggle:focus-visible { outline: 2px solid #8ad5e5; outline-offset: -2px; }
+    .recipient-toggle-icon { display: block; width: 15px; height: 9px; margin: auto; }
+    .recipient-options { position: fixed; z-index: 1000; max-height: 230px; overflow-y: auto; overflow-x: hidden; border: 1px solid #cbdbe4; border-radius: 8px; background: #fff; box-shadow: 0 10px 24px rgba(29, 58, 76, .16); }
+    .recipient-options[hidden] { display: none !important; }
+    .recipient-option { display: block; width: 100%; padding: 9px 11px; border: 0; background: #fff; color: #27475d; text-align: left; font: inherit; cursor: pointer; }
+    .recipient-option:hover, .recipient-option[aria-selected="true"] { background: #edf7fa; }
+    .recipient-empty { padding: 10px 11px; color: #657d90; font-size: 12px; }
+    .badge { display: inline-flex; margin: 4px 6px 0 0; padding: 3px 7px; border-radius: 999px; background: #e9f3f8; color: #456579; font-size: 11px; font-weight: 600; }
+    .badge--late { background: #fff0ed; color: #a64232; }
+    .badge--good { background: #e8f6ed; color: #31704a; }
+    .task-name-button { padding: 0; border: 0; background: transparent; color: #203e55; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+    .task-name-button:hover { color: #087d99; text-decoration: underline; }
+    .metric-card { min-width: 145px; padding: 12px 15px; border: 1px solid #e2ebf0; border-radius: 9px; background: #f8fbfc; }
+    .metric-card strong { display: block; margin-top: 5px; font-size: 20px; color: #18334a; }
+    .dialog-content { max-height: 60vh; overflow: auto; }
+    .detail-block { padding: 12px 0; border-top: 1px solid #e7edf1; }
+    .detail-block h3 { margin: 0 0 8px; font-size: 14px; }
+    .detail-list { margin: 0; padding-left: 18px; color: #536f84; font-size: 13px; }
+    .detail-list li { margin: 7px 0; overflow-wrap: anywhere; }
+    .assignment-actions { display: flex; justify-content: flex-end; margin: 14px 0 8px; }
+    .assignment-preview-wrap { margin-top: 30px; }
+    .notification-popover { position: relative; z-index: 20; display: flex; justify-content: flex-end; margin: 0 0 10px; }
+    .notification-tools { display: flex; justify-content: flex-end; }
+    .notification-tools button { padding: 7px 11px; border: 1px solid #d2dee6; border-radius: 7px; background: #fff; color: #34566f; font: inherit; cursor: pointer; }
+    .notification-count { margin-left: 6px; padding: 2px 6px; border-radius: 999px; background: #e8f6ed; color: #31704a; font-size: 11px; }
+    .notification-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 1200; display: flex; flex-direction: column; width: min(380px, calc(100vw - 48px)); max-height: min(420px, 70vh); overflow: hidden; margin: 0; padding: 12px 16px; border: 1px solid #dce8ed; border-radius: 9px; background: #f8fbfc; box-shadow: 0 12px 34px rgba(24, 51, 74, .2); }
+    .notification-panel[hidden] { display: none; }
+    .notification-list { display: grid; gap: 6px; max-height: min(260px, calc(70vh - 100px)); overflow: auto; margin: 10px 0 0; padding: 0; list-style: none; }
+    .notification-item { display: flex; justify-content: space-between; gap: 12px; padding: 9px 10px; border-radius: 6px; background: #fff; color: #536f84; font-size: 13px; }
+    .notification-item--unread { background: #eef9fc; color: #203e55; }
+    .notification-item button { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .notification-item time { flex: 0 0 auto; text-align: right; white-space: nowrap; }
+    .notification-item time span { display: block; }
+    .execution-dialog { width: min(460px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 12px; color: #18334a; box-shadow: 0 18px 55px #18334a33; }
+    .execution-dialog::backdrop { background: #102b3d77; }
+    .execution-dialog h2 { margin: 0 0 8px; font-size: 20px; }
+    .execution-dialog p { margin: 0 0 18px; color: #657d90; font-size: 13px; }
+    .execution-dialog label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+    .execution-dialog input { width: 100%; padding: 10px 11px; border: 1px solid #ccd9e1; border-radius: 7px; font: inherit; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .dialog-actions button { padding: 9px 13px; border: 1px solid #d2dee6; border-radius: 7px; background: #fff; color: #34566f; font: inherit; cursor: pointer; }
+    .dialog-actions button[type="submit"] { border-color: #0b94b4; background: #0b94b4; color: #fff; }
+    .dialog-actions button:disabled { cursor: wait; opacity: .65; }
+    .empty, .error { padding: 34px 16px; color: #6b8090; text-align: center; }
+    .error { color: #a63232; }
+    @media (max-width: 760px) {
+      .task-layout { grid-template-columns: 1fr; }
+      .task-sidebar { padding: 14px; border-right: 0; border-bottom: 1px solid #e0e8ed; }
+      .welcome { margin-bottom: 10px; }
+      .sidebar-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      .side-button { margin: 0; }
+      main { padding: 22px 16px; }
+      .assign-heading { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-nav">
+    <a class="app-nav__brand" href="/index.html"><img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal"></a>
+    <nav class="app-nav__links" aria-label="Main navigation">
+      <a href="/index.html">Upload</a><a href="/work.html">NDR/OFD/RTO</a><a href="/ops-workspace.html">OPS</a>
+      <a href="/cod-confirmation.html">COD</a><a href="/abc-workspace.html">ABC</a><a href="/cs-workspace.html">CS</a>
+      <a href="/report.html">Report</a><a href="/influencer-followup.html" class="app-nav__influencer-tab" aria-label="Instagram Influencer Follow-up" title="Instagram Influencer Follow-up"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.9"></rect><circle cx="12" cy="12" r="4.1" stroke="currentColor" stroke-width="1.9"></circle><circle cx="17.35" cy="6.75" r="1.15" fill="currentColor"></circle></svg></a>
+      <a href="/founder-dashboard.html" class="founder-link" style="display:none">Founder Dashboard</a><a href="/users.html" class="users-link">Users</a><a href="/glatask.html" aria-current="page">GlaTask</a>
+    </nav>
+    <div class="app-nav__account"><a href="#" class="btn ghost logout-link">Logout</a></div>
+  </header>
+  <div class="task-layout">
+    <aside class="task-sidebar">
+      <p class="welcome" id="welcome">GlaTask</p>
+      <div class="sidebar-actions" aria-label="GlaTask sections">
+        <button class="side-button section-button" type="button" data-section="my-tasks" aria-current="page">My Tasks</button>
+        <button class="side-button section-button" type="button" data-section="assign-task">Assign Task</button>
+        <button class="side-button section-button" type="button" data-section="team-tasks">Team Tasks</button>
+        <button class="side-button section-button" type="button" data-section="team-workload">Team Workload</button>
+        <button class="side-button section-button" type="button" data-section="to-approve">To Approve</button>
+      </div>
+    </aside>
+    <main>
+      <p class="date-note" id="runningTaskIndicator" role="status" hidden></p>
+      <div class="notification-popover" id="notificationPopover">
+        <div class="notification-tools"><button id="notificationToggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="notificationPanel">Notifications <span class="notification-count" id="notificationCount" hidden>0</span></button></div>
+        <section class="notification-panel" id="notificationPanel" role="dialog" aria-modal="false" aria-labelledby="notificationPanelTitle" hidden><div class="assign-heading"><strong id="notificationPanelTitle">Notifications</strong><button class="execution-button" id="markNotificationsRead" type="button">Mark as Read</button></div><ul class="notification-list" id="notificationRows"><li class="empty">No notifications.</li></ul></section>
+      </div>
+      <section id="myTasksView">
+        <div class="assign-heading"><h1>My Tasks</h1><button class="execution-button execution-button--submit" id="addSelfTask" type="button">+ Add Task</button></div>
+        <p class="date-note" id="dateNote"></p><p class="date-note" id="pageStatus" aria-live="polite"></p>
+        <div class="tabs" role="tablist" aria-label="My task status">
+          <button class="tab" data-my-filter="active" aria-selected="true" type="button">Active</button><button class="tab" data-my-filter="today" aria-selected="false" type="button">Due today</button><button class="tab" data-my-filter="upcoming" aria-selected="false" type="button">Upcoming</button><button class="tab" data-my-filter="waiting_approval" aria-selected="false" type="button">Waiting for approval</button><button class="tab" data-my-filter="completed" aria-selected="false" type="button">Completed</button><button class="tab" data-my-filter="cancelled" aria-selected="false" type="button">Cancelled</button>
+        </div>
+        <div class="table-wrap"><table aria-label="My tasks"><thead><tr><th>Date &amp; time</th><th>Task given by</th><th>Task name</th><th>Task link</th><th>Submission deadline</th><th>Time needed for task</th></tr></thead><tbody id="taskRows"><tr><td colspan="6" class="empty">Loading tasks…</td></tr></tbody></table></div>
+      </section>
+      <section id="assignTaskView" hidden>
+        <div class="assign-heading"><h1>Assign Task</h1><button class="execution-button execution-button--submit add-task-button" id="addTaskButton" type="button" aria-expanded="false" aria-controls="assignTaskFormPanel">+ Add Task</button></div>
+        <p class="date-note">Assign a separate task to an eligible teammate or yourself.</p>
+        <div class="assignment-form-panel" id="assignTaskFormPanel" hidden><form id="assignTaskForm" novalidate>
+          <div class="form-context"><label id="taskCategoryField">Category context<select class="field-input" id="taskCategory" required aria-describedby="taskCategoryError"></select><small class="field-error" id="taskCategoryError" aria-live="polite"></small></label><label id="taskCategoryFixed" hidden>Category context<strong id="taskCategoryFixedValue"></strong></label><span class="field-hint" id="approverHint"></span></div>
+          <div class="table-wrap"><table aria-label="Assign a task"><thead><tr><th>Allocation Time and Date</th><th>Assigned to</th><th>Task Name</th><th>Task Link</th><th>Submission deadline</th><th>Time needed</th></tr></thead><tbody><tr>
+            <td><input class="field-input" id="allocationTimeInput" type="text" readonly aria-label="Allocation Time and Date"></td><td><div class="recipient-picker"><input class="field-input" id="assignedToSearch" type="search" placeholder="Search people" aria-label="Assigned to" aria-autocomplete="list" aria-expanded="false" aria-controls="assignedToOptions" aria-describedby="assignedToError"><button class="recipient-toggle" id="assignedToToggle" type="button" aria-label="Show people" aria-controls="assignedToOptions" aria-expanded="false"><svg class="recipient-toggle-icon" viewBox="0 0 20 12" aria-hidden="true" focusable="false"><path d="M2 2l8 8 8-8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><input id="assignedTo" name="assignedTo" type="hidden" required><div class="recipient-options" id="assignedToOptions" role="listbox" hidden></div><small class="field-error" id="assignedToError" aria-live="polite"></small></div></td><td><input class="field-input" id="taskNameInput" name="taskName" required maxlength="500" placeholder="Task name" aria-label="Task name" aria-describedby="taskNameInputError"><small class="field-error" id="taskNameInputError" aria-live="polite"></small></td><td><input class="field-input" id="taskLinkInput" name="taskLink" type="url" maxlength="2048" placeholder="https://..." aria-label="Task link" aria-describedby="taskLinkInputError"><small class="field-error" id="taskLinkInputError" aria-live="polite"></small></td><td><input class="field-input" id="submissionDeadlineInput" name="submissionDeadline" type="datetime-local" required aria-label="Submission deadline" aria-describedby="submissionDeadlineInputError"><small class="field-error" id="submissionDeadlineInputError" aria-live="polite"></small></td><td><div class="estimate-input"><input class="field-input" id="timeNeededInput" name="timeNeeded" type="number" min="1" step="1" placeholder="Minutes" required aria-label="Time needed" aria-describedby="timeNeededInputError"><span>min</span></div><small class="field-error" id="timeNeededInputError" aria-live="polite"></small></td>
+          </tr></tbody></table></div><div class="summary-row" id="workloadSummary" aria-live="polite"></div><p class="date-note" id="approverSummary"></p><div class="assignment-actions"><button class="execution-button execution-button--submit" id="saveTaskButton" type="submit">Assign Task</button></div>
+        </form></div><p class="date-note" id="assignmentStatus" aria-live="polite"></p>
+      </section>
+      <section id="teamTasksView" hidden><h1>Team Tasks</h1><p class="date-note">Shared task overview. Links and detailed activity are limited to task participants.</p>
+        <div class="tabs category-filters" role="tablist" aria-label="Team task categories"><button class="tab" data-category="E-Commerce" aria-selected="true" type="button">E-Commerce</button><button class="tab" data-category="Performance" aria-selected="false" type="button">Performance</button><button class="tab" data-category="Socials" aria-selected="false" type="button">Socials</button><button class="tab" data-category="Operations" aria-selected="false" type="button">Operations</button><button class="tab" data-category="Technology" aria-selected="false" type="button">Technology</button></div>
+        <div class="filter-row"><label>Person<select class="field-input" id="teamPersonFilter"></select></label><label>Task giver<select class="field-input" id="teamGiverFilter"></select></label><label>Status<select class="field-input" id="teamStatusFilter"><option value="">All statuses</option><option value="not_started">Not started</option><option value="in_progress">In progress</option><option value="waiting_approval">Waiting for approval</option><option value="needs_changes">Needs changes</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label><label>Deadline from<input class="field-input" id="teamDeadlineFrom" type="date"></label><label>Deadline to<input class="field-input" id="teamDeadlineTo" type="date"></label><button class="execution-button" id="applyTeamFilters" type="button">Apply filters</button></div>
+        <div class="table-wrap"><table aria-label="Team tasks"><thead><tr><th>Date &amp; time</th><th>Task given by</th><th>Assigned to</th><th>Task name</th><th>Task link</th><th>Submission deadline</th><th>Status</th><th>Time needed</th></tr></thead><tbody id="teamTaskRows"><tr><td colspan="8" class="empty">Loading tasks…</td></tr></tbody></table></div>
+      </section>
+      <section id="teamWorkloadView" hidden><h1>Team Workload</h1><p class="date-note">Estimates are planning values, not guaranteed capacity. Recorded effort comes from server time sessions.</p><div class="summary-row" id="workloadSummaryCards"></div><div class="table-wrap"><table aria-label="Team workload"><thead><tr><th>Assigned to</th><th>Task</th><th>Category</th><th>Status</th><th>Deadline</th><th>Estimate</th><th id="workloadEfficiencyHeader" hidden>Efficiency</th><th>Actual effort</th><th>Timer</th></tr></thead><tbody id="workloadRows"><tr><td colspan="9" class="empty">Loading workload…</td></tr></tbody></table></div></section>
+      <section id="toApproveView" hidden><h1>To Approve</h1><p class="date-note">Review submissions assigned to you as approver.</p><div class="table-wrap"><table aria-label="Tasks to approve"><thead><tr><th>Date &amp; time</th><th>Task name</th><th>Assigned to</th><th>Submission deadline</th><th>Execution Link</th><th>Review</th></tr></thead><tbody id="approvalRows"><tr><td colspan="6" class="empty">Loading approvals…</td></tr></tbody></table></div></section>
+      <dialog class="execution-dialog" id="executionDialog" aria-labelledby="executionDialogTitle"><form id="executionForm"><h2 id="executionDialogTitle">Submit for approval</h2><p id="executionDialogDescription">Your work time stops when you choose Submit for approval. Add the finished-work link below.</p><label for="executionLinkInput">Execution Link</label><input id="executionLinkInput" name="executionLink" type="url" required maxlength="2048" placeholder="https://..."><div class="dialog-actions"><button type="button" id="cancelExecutionSubmit">Cancel</button><button id="executionSubmitButton" type="submit">Submit for approval</button></div></form></dialog>
+      <dialog class="execution-dialog" id="taskDetailDialog" aria-labelledby="taskDetailTitle"><h2 id="taskDetailTitle">Task details</h2><div id="taskDetailContent" class="dialog-content"></div><div class="dialog-actions"><button type="button" id="closeTaskDetail">Close</button></div></dialog>
+    </main>
+  </div>
+  <script src="./js/premium-ux.js?v=20261218"></script>
+  <script>
+    (() => {
+      const api = window.PremiumUX.apiJson, $ = id => document.getElementById(id);
+      const sectionButtons = [...document.querySelectorAll(".section-button")];
+      const views = { "my-tasks": $("myTasksView"), "assign-task": $("assignTaskView"), "team-tasks": $("teamTasksView"), "team-workload": $("teamWorkloadView"), "to-approve": $("toApproveView") };
+      const dateFormatter = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
+      const timeFormatter = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+      const escape = value => String(value ?? "").replace(/[&<>\"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]);
+      const date = value => { const result = new Date(value); return Number.isNaN(result.getTime()) ? null : result; };
+      const stamp = value => { const valueDate = date(value); return valueDate ? `${dateFormatter.format(valueDate)}, ${timeFormatter.format(valueDate)}` : "—"; };
+      const notificationStamp = value => { const valueDate = date(value); return valueDate ? `<time><span>${escape(dateFormatter.format(valueDate))}</span><span>${escape(timeFormatter.format(valueDate))}</span></time>` : `<time>—</time>`; };
+      const safeUrl = value => { try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null; } catch { return null; } };
+      const linkHtml = value => { const url = safeUrl(value); return url ? `<a class="task-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Open link</a>` : "—"; };
+      function setFieldError(fieldId, message) {
+        const control = fieldId === "assignedTo" ? $("assignedToSearch") : $(fieldId), error = $(`${fieldId}Error`);
+        if (error) error.textContent = message || "";
+        if (control) { if (message) control.setAttribute("aria-invalid", "true"); else control.removeAttribute("aria-invalid"); }
+      }
+      function clearAssignmentErrors() { ["taskCategory", "assignedTo", "taskNameInput", "taskLinkInput", "submissionDeadlineInput", "timeNeededInput"].forEach(id => setFieldError(id, "")); }
+      function assignmentErrorField(message) {
+        if (/category/i.test(message)) return "taskCategory";
+        if (/membership|recipient|active employee|account/i.test(message)) return "assignedTo";
+        if (/deadline/i.test(message)) return "submissionDeadlineInput";
+        if (/estimate|minutes/i.test(message)) return "timeNeededInput";
+        if (/task name/i.test(message)) return "taskNameInput";
+        if (/task link|https?:\/\//i.test(message)) return "taskLinkInput";
+        return null;
+      }
+      const istToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      const istInputToIso = value => {
+        const match = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,3}))?)?$/.exec(value);
+        if (!match) return null;
+        const [, y, m, d, h, min, sec = "00", msText = "0"] = match;
+        const wall = Date.UTC(+y, +m - 1, +d, +h, +min, +sec, Number(msText.padEnd(3, "0")));
+        const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(wall)).map(part => [part.type, part.value]));
+        const represented = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+        return new Date(wall - (represented - wall)).toISOString();
+      };
+      const dayToIso = (value, end = false) => value ? istInputToIso(`${value}T${end ? "23:59:59.999" : "00:00:00"}`) : null;
+      const todayKey = task => task.submission_deadline ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(task.submission_deadline)) : "";
+      const minutes = seconds => `${Math.floor((Number(seconds) || 0) / 60)} min`;
+      const elapsedSeconds = task => {
+        if (task?.timer_visible === false) return null;
+        const base = Number(task.timer_base_seconds ?? task.actual_seconds) || 0;
+        return task.timer_running && task.timer_started_at ? base + Math.max(0, (Date.now() - Date.parse(task.timer_started_at)) / 1000) : Number(task.actual_seconds) || 0;
+      };
+      const timerLabel = seconds => { const total = Math.max(0, Math.floor(Number(seconds) || 0)), hours = Math.floor(total / 3600), minutesPart = Math.floor((total % 3600) / 60), secondsPart = total % 60; return `${String(hours).padStart(2, "0")}:${String(minutesPart).padStart(2, "0")}:${String(secondsPart).padStart(2, "0")}`; };
+      let context = null, tasks = [], teamTasks = [], workload = [], approvals = [], notifications = [], tabCues = { my_tasks: false, to_approve: false }, currentMyFilter = "active", currentTeamCategory = "E-Commerce", selectedDetail = null, creationRequestId = null;
+      let workloadLoaded = false, approvalsLoaded = false, workloadRequest = null, approvalsRequest = null, tabCueRequestId = 0;
+      let recipientMatches = [], activeRecipientOption = -1;
+
+      function statusHtml(task) {
+        const baseLabel = ({ not_started: "Not started", in_progress: "In progress", waiting_approval: "Waiting for approval", needs_changes: "Needs changes", completed: "Completed", cancelled: "Cancelled" })[task.status] || task.status;
+        const label = task.legacy_review_required ? `${baseLabel} · Admin review required` : baseLabel;
+        const pastDeadline = !["completed", "cancelled"].includes(task.status) && task.submission_deadline && Date.parse(task.submission_deadline) < Date.now();
+        const overdue = pastDeadline && task.status !== "waiting_approval";
+        const pendingText = task.submission_on_time === true ? " · submitted on time" : task.submission_on_time === false ? " · submitted after deadline" : "";
+        return `<span class="badge">${escape(label + pendingText)}</span>${overdue ? '<span class="badge badge--late">Overdue</span>' : ""}`;
+      }
+
+      function renderMyTasks() {
+        const today = istToday();
+        const shown = tasks.filter(task => {
+          if (currentMyFilter === "completed") return task.status === "completed";
+          if (currentMyFilter === "cancelled") return task.status === "cancelled";
+          if (currentMyFilter === "waiting_approval") return task.status === "waiting_approval";
+          if (["completed", "cancelled"].includes(task.status)) return false;
+          if (currentMyFilter === "today") return todayKey(task) === today;
+          if (currentMyFilter === "upcoming") return !!task.submission_deadline && todayKey(task) > today;
+          return true;
+        });
+        if (!shown.length) { $("taskRows").innerHTML = '<tr><td colspan="6" class="empty">No tasks match this view.</td></tr>'; return; }
+        $("taskRows").innerHTML = shown.map(task => {
+          const running = task.timer_running === true;
+          const canWork = task.assigned_to === context?.user.id && !task.legacy_review_required && !["waiting_approval", "completed", "cancelled"].includes(task.status);
+          const selfCompletes = context.user.role === "EMPLOYEE" && task.task_giver_id === task.assigned_to && !task.approver_id;
+          const submitLabel = selfCompletes ? "Submit & complete" : "Submit for approval";
+          const action = canWork ? `<div class="execution-actions"><button class="execution-button" data-action="${running ? "pause" : task.status === "not_started" ? "start" : "resume"}" data-task-id="${escape(task.id)}" type="button">${running ? "Pause" : task.status === "not_started" ? "Start" : "Resume"}</button>${task.status === "in_progress" ? `<button class="execution-button execution-button--submit" data-action="open-submit" data-task-id="${escape(task.id)}" type="button">${submitLabel}</button>` : ""}</div>` : "";
+          return `<tr><td>${escape(stamp(task.created_at))}</td><td>${escape(task.task_giver_name || "Unknown")}</td><td><button class="task-name-button" data-detail="${escape(task.id)}" type="button">${escape(task.task_name)}</button><div>${statusHtml(task)}</div>${action}</td><td>${linkHtml(task.task_link)}</td><td>${escape(stamp(task.submission_deadline))}</td><td>${task.time_needed_minutes ? `${escape(task.time_needed_minutes)} min` : "—"}</td></tr>`;
+        }).join("");
+      }
+
+      function renderTeamTasks() {
+        if (!teamTasks.length) { $("teamTaskRows").innerHTML = `<tr><td colspan="8" class="empty">No ${escape(currentTeamCategory)} tasks match these filters.</td></tr>`; return; }
+        $("teamTaskRows").innerHTML = teamTasks.map(task => `<tr><td>${escape(stamp(task.created_at))}</td><td>${escape(task.task_giver_name)}</td><td>${escape(task.assigned_to_name)}</td><td><span class="task-name">${escape(task.task_name)}</span><div><span class="badge">${escape(task.category || "Unmapped")}</span></div></td><td>${task.task_link_private ? "Private" : linkHtml(task.task_link)}</td><td>${escape(stamp(task.submission_deadline))}</td><td>${statusHtml(task)}</td><td>${task.time_needed_minutes ? `${escape(task.time_needed_minutes)} min` : "—"}</td></tr>`).join("");
+      }
+
+      function renderWorkload() {
+        const active = workload.filter(task => !["completed", "cancelled"].includes(task.status)), visibleTimers = workload.filter(task => task.timer_visible), running = visibleTimers.filter(task => task.timer_running), showTimerColumns = visibleTimers.length > 0;
+        const showEfficiencyColumn = ["MANAGER", "ADMIN"].includes(context?.user.role);
+        const metrics = [["Pending tasks", active.length], ["Pending approvals", workload.filter(task => task.status === "waiting_approval").length], ["Overdue", active.filter(task => task.overdue).length], ["Estimated time", minutes(active.reduce((sum, task) => sum + (Number(task.time_needed_minutes) || 0) * 60, 0))]];
+        if (visibleTimers.length) {
+          metrics.push(["Recorded effort", timerLabel(visibleTimers.reduce((sum, task) => sum + (elapsedSeconds(task) || 0), 0))]);
+          metrics.push(["Currently running tasks", running.length]);
+        }
+        $("workloadEfficiencyHeader").hidden = !showEfficiencyColumn;
+        document.querySelectorAll("#teamWorkloadView th:nth-child(8), #teamWorkloadView th:nth-child(9)").forEach(cell => { cell.hidden = !visibleTimers.length; });
+        const runningNames = running.map(task => `${task.assigned_to_name}: ${task.task_name}`).join(" · ");
+        $("workloadSummaryCards").innerHTML = metrics.map(([label, value]) => `<div class="metric-card">${escape(label)}<strong>${escape(value)}</strong>${label === "Currently running tasks" && runningNames ? `<span class="subline">${escape(runningNames)}</span>` : ""}</div>`).join("");
+        $("workloadRows").innerHTML = workload.length ? workload.map(task => {
+          const effort = task.timer_visible ? (task.effort_by_worker || []).map(worker => `${worker.worker_name}: ${timerLabel(worker.actual_seconds)}`).join(" · ") : "";
+          const actual = task.timer_visible ? timerLabel(elapsedSeconds(task)) : "—";
+          const timer = task.timer_visible && task.timer_running ? `<span class="badge badge--good">Running</span><span class="subline">${escape(timerLabel(elapsedSeconds(task)))}</span>` : task.timer_visible ? "—" : "";
+          const efficiency = task.efficiency_percent == null ? "—" : `${Number(task.efficiency_percent).toFixed(1)}%`;
+          return `<tr><td>${escape(task.assigned_to_name)}</td><td>${escape(task.task_name)}</td><td>${escape(task.category || "Unmapped")}</td><td>${statusHtml(task)}</td><td>${escape(stamp(task.submission_deadline))}</td><td>${task.time_needed_minutes ? `${escape(task.time_needed_minutes)} min` : "—"}</td><td${showEfficiencyColumn ? "" : " hidden"}>${escape(efficiency)}</td><td${showTimerColumns ? "" : " hidden"}>${escape(actual)}${effort ? `<span class="subline">By ${escape(effort)}</span>` : ""}</td><td${showTimerColumns ? "" : " hidden"}>${timer}</td></tr>`;
+        }).join("") : '<tr><td colspan="9" class="empty">No workload to show.</td></tr>';
+      }
+
+      function renderApprovals() {
+        $("approvalRows").innerHTML = approvals.length ? approvals.map(task => `<tr><td>${escape(stamp(task.latest_submission?.submitted_at || task.submitted_at))}</td><td><button class="task-name-button" data-detail="${escape(task.id)}" type="button">${escape(task.task_name)}</button></td><td>${escape(task.assigned_to_name)}</td><td>${escape(stamp(task.submission_deadline))}</td><td>${linkHtml(task.latest_submission?.execution_link)}</td><td><div class="execution-actions"><button class="execution-button" data-action="approve" data-task-id="${escape(task.id)}" type="button">Approve</button><button class="execution-button" data-action="request-changes" data-task-id="${escape(task.id)}" type="button">Request changes</button></div></td></tr>`).join("") : '<tr><td colspan="6" class="empty">No submissions are waiting for your review.</td></tr>';
+      }
+
+      function renderNotifications() {
+        const unread = notifications.filter(row => !row.read_at).length, badge = $("notificationCount");
+        badge.hidden = unread === 0; badge.textContent = String(unread);
+        $("notificationRows").innerHTML = notifications.length ? notifications.map(row => {
+          const dueToday = row.notification_type === "deadline_soon" && row.details?.reminder_kind === "due_today";
+          const roles = Array.isArray(row.details?.recipient_roles) ? row.details.recipient_roles : [];
+          const giverOnly = roles.includes("task_giver") && !roles.includes("assignee");
+          const giverSubmission = giverOnly && !roles.includes("approver") && row.notification_type === "submission";
+          const kind = dueToday ? giverOnly ? "Assigned task due today" : "Your work is due today" : ({
+            assignment: giverOnly ? "Pending task assigned" : "Task assigned",
+            submission: giverSubmission ? "Assigned task submitted" : "Submission to review",
+            rework: "Changes requested",
+            approval: giverOnly ? "Assigned task approved" : "Task approved",
+            overdue: giverOnly ? "Assigned task overdue" : "Task overdue"
+          })[row.notification_type] || "Task update";
+          const actor = (context.people || []).find(person => person.id === row.details?.actor_id);
+          const assignee = (context.people || []).find(person => person.id === row.details?.assigned_to);
+          const contextLine = giverOnly && row.notification_type === "submission" && actor
+            ? `Submitted by ${actor.name}`
+            : giverOnly && assignee && ["assignment", "deadline_soon", "overdue", "approval"].includes(row.notification_type)
+              ? `Assigned to ${assignee.name}`
+              : actor && actor.id !== context.user.id ? `${dueToday ? "From" : "By"} ${actor.name}` : "";
+          const message = `${kind}: ${row.details?.task_name || "Task"}${contextLine ? ` · ${contextLine}` : ""}`;
+          const control = row.notification_type === "reassignment" && row.details?.change === "unassigned" ? `<span>${escape(message)}</span>` : `<button type="button" data-notification-task="${escape(row.task_id)}" data-notification-id="${escape(row.id)}">${escape(message)}</button>`;
+          return `<li class="notification-item${row.read_at ? "" : " notification-item--unread"}">${control}${notificationStamp(row.created_at)}</li>`;
+        }).join("") : '<li class="empty">No notifications.</li>';
+      }
+
+      async function loadWorkload(force = false) {
+        if (workloadRequest) return workloadRequest;
+        if (workloadLoaded && !force) return;
+        workloadRequest = (async () => {
+          try {
+            const response = await api("/api/glatask/workload");
+            workload = response.data || []; workloadLoaded = true;
+            renderWorkload(); if (context) updateAssignmentSummary();
+          } catch (error) {
+            $("workloadRows").innerHTML = `<tr><td colspan="9" class="error">${escape(error.message || "Could not load workload.")}</td></tr>`;
+            throw error;
+          } finally { workloadRequest = null; }
+        })();
+        return workloadRequest;
+      }
+
+      async function loadApprovals(force = false) {
+        if (approvalsRequest) return approvalsRequest;
+        if (approvalsLoaded && !force) return;
+        approvalsRequest = (async () => {
+          try {
+            const response = await api("/api/glatask/approvals");
+            approvals = response.data || []; approvalsLoaded = true; renderApprovals();
+          } catch (error) {
+            $("approvalRows").innerHTML = `<tr><td colspan="6" class="error">${escape(error.message || "Could not load approvals.")}</td></tr>`;
+            throw error;
+          } finally { approvalsRequest = null; }
+        })();
+        return approvalsRequest;
+      }
+
+      async function loadNotifications() {
+        const response = await api("/api/glatask/notifications");
+        notifications = response.data || []; renderNotifications();
+      }
+
+      function renderTabCues() {
+        for (const [section, label] of [["my-tasks", "My Tasks"], ["to-approve", "To Approve"]]) {
+          const button = sectionButtons.find(item => item.dataset.section === section), unseen = tabCues[section === "my-tasks" ? "my_tasks" : "to_approve"] === true;
+          if (!button) continue;
+          button.classList.toggle("section-button--unseen", unseen);
+          button.setAttribute("aria-label", unseen ? `${label}, unseen items` : label);
+        }
+      }
+
+      async function loadTabCues() {
+        const requestId = ++tabCueRequestId;
+        const response = await api("/api/glatask/tab-cues");
+        if (requestId !== tabCueRequestId) return;
+        tabCues = response.data || { my_tasks: false, to_approve: false };
+        renderTabCues();
+      }
+
+      async function markTabEventsSeen(section) {
+        await api("/api/glatask/tab-cues/read", { method: "POST", body: JSON.stringify({ section: section === "my-tasks" ? "my_tasks" : "to_approve" }) });
+        await loadTabCues();
+      }
+
+      async function loadAll() {
+        const [contextResponse, myResponse] = await Promise.all([api("/api/glatask/context"), api("/api/glatask/my-tasks")]);
+        context = contextResponse.data; tasks = myResponse.data || [];
+        $("welcome").textContent = `Welcome, ${context.user.name}`;
+        $("dateNote").textContent = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+        const runningTask = tasks.find(task => task.timer_running);
+        $("runningTaskIndicator").hidden = !runningTask;
+        $("runningTaskIndicator").innerHTML = runningTask ? `Work session open: <button class="task-name-button" data-running-detail="${escape(runningTask.id)}" type="button">${escape(runningTask.task_name)}</button>` : "";
+        populateForm(); populatePeopleFilters(); renderMyTasks();
+        loadNotifications().catch(() => {});
+        loadTabCues().catch(() => {});
+        const refreshes = [];
+        if (workloadLoaded) refreshes.push(loadWorkload(true));
+        if (approvalsLoaded) refreshes.push(loadApprovals(true));
+        if (!views["team-tasks"].hidden) refreshes.push(loadTeamTasks());
+        await Promise.allSettled(refreshes);
+      }
+
+      function populateForm() {
+        const category = $("taskCategory"), recipient = $("assignedTo");
+        const previousCategory = category.value;
+        category.innerHTML = '<option value="">Select category</option>' + (context.categories || []).map(value => `<option>${escape(value)}</option>`).join("");
+        const fixedManagerCategory = context.user.role === "MANAGER" && !!context.defaultCategory;
+        category.disabled = fixedManagerCategory;
+        $("taskCategoryField").hidden = fixedManagerCategory;
+        $("taskCategoryFixed").hidden = !fixedManagerCategory;
+        if ((context.categories || []).includes(previousCategory)) category.value = previousCategory;
+        else if (context.defaultCategory) category.value = context.defaultCategory;
+        $("taskCategoryFixedValue").textContent = fixedManagerCategory ? context.defaultCategory : "";
+        $("assignedToOptions").hidden = true;
+        $("assignedToSearch").setAttribute("aria-expanded", "false");
+        $("assignedToToggle").setAttribute("aria-expanded", "false");
+        $("assignedToToggle").setAttribute("aria-label", "Show people");
+        if (!$("allocationTimeInput").value) $("allocationTimeInput").value = stamp(new Date());
+        filterRecipients();
+      }
+
+      function populatePeopleFilters() {
+        const currentPerson = $("teamPersonFilter").value;
+        const categoryPeople = context.categoryPeople?.[currentTeamCategory] || [];
+        $("teamPersonFilter").innerHTML = `<option value="">All people</option>${categoryPeople.map(row => `<option value="${escape(row.id)}">${escape(row.name)}</option>`).join("")}`;
+        if (categoryPeople.some(row => row.id === currentPerson)) $("teamPersonFilter").value = currentPerson;
+        const people = context.people || [];
+        $("teamGiverFilter").innerHTML = `<option value="">All task givers</option>${people.map(row => `<option value="${escape(row.id)}">${escape(row.name)}</option>`).join("")}`;
+      }
+
+      function filterRecipients(open = false) {
+        const category = $("taskCategory").value, selected = $("assignedTo").value, searchInput = $("assignedToSearch"), options = $("assignedToOptions");
+        const eligible = (context.recipients || []).filter(person => (context.recipientCategories?.[person.id] || []).includes(category));
+        const selectedPerson = eligible.find(person => person.id === selected);
+        if (selected && !selectedPerson) { $("assignedTo").value = ""; searchInput.value = ""; }
+        if (!open && selectedPerson) { closeRecipientOptions(); updateAssignmentSummary(); return; }
+        const query = searchInput.value.trim().toLocaleLowerCase();
+        recipientMatches = eligible.filter(person => !query || person.name.toLocaleLowerCase().includes(query));
+        activeRecipientOption = recipientMatches.length ? 0 : -1;
+        options.innerHTML = recipientMatches.length
+          ? recipientMatches.map((person, index) => `<button class="recipient-option" id="assignedToOption${index}" type="button" role="option" aria-selected="false" data-recipient-id="${escape(person.id)}">${escape(person.name)}${person.self ? " (myself)" : ""}</button>`).join("")
+          : '<div class="recipient-empty">No matching people</div>';
+        options.hidden = !open;
+        searchInput.setAttribute("aria-expanded", String(open));
+        $("assignedToToggle").setAttribute("aria-expanded", String(open));
+        $("assignedToToggle").setAttribute("aria-label", open ? "Hide people" : "Show people");
+        searchInput.removeAttribute("aria-activedescendant");
+        if (open) positionRecipientOptions();
+        updateAssignmentSummary();
+      }
+
+      function selectRecipient(recipientId) {
+        const person = (context.recipients || []).find(row => row.id === recipientId && (context.recipientCategories?.[row.id] || []).includes($("taskCategory").value));
+        if (!person) return;
+        $("assignedTo").value = person.id;
+        $("assignedToSearch").value = person.name;
+        $("assignedToOptions").hidden = true;
+        $("assignedToSearch").setAttribute("aria-expanded", "false");
+        $("assignedToToggle").setAttribute("aria-expanded", "false");
+        $("assignedToToggle").setAttribute("aria-label", "Show people");
+        $("assignedToSearch").removeAttribute("aria-activedescendant");
+        setFieldError("assignedTo", "");
+        updateAssignmentSummary();
+      }
+
+      function positionRecipientOptions() {
+        const searchInput = $("assignedToSearch"), options = $("assignedToOptions");
+        if (!searchInput || !options || options.hidden) return;
+        const field = searchInput.getBoundingClientRect(), gap = 4, viewportPadding = 8;
+        options.style.left = `${Math.max(viewportPadding, Math.min(field.left, window.innerWidth - field.width - viewportPadding))}px`;
+        options.style.top = `${Math.min(field.bottom + gap, Math.max(viewportPadding, window.innerHeight - options.offsetHeight - viewportPadding))}px`;
+        options.style.width = `${field.width}px`;
+        const menu = options.getBoundingClientRect();
+        if (menu.bottom > window.innerHeight - viewportPadding && field.top - gap - menu.height >= viewportPadding) {
+          options.style.top = `${field.top - gap - menu.height}px`;
+        }
+      }
+
+      function closeRecipientOptions() {
+        const options = $("assignedToOptions");
+        options.hidden = true;
+        $("assignedToSearch").setAttribute("aria-expanded", "false");
+        $("assignedToToggle").setAttribute("aria-expanded", "false");
+        $("assignedToToggle").setAttribute("aria-label", "Show people");
+      }
+
+      function setActiveRecipient(index) {
+        if (!recipientMatches.length) return;
+        activeRecipientOption = (index + recipientMatches.length) % recipientMatches.length;
+        [...$("assignedToOptions").querySelectorAll("[role=option]")].forEach((option, optionIndex) => option.setAttribute("aria-selected", String(optionIndex === activeRecipientOption)));
+        $("assignedToSearch").setAttribute("aria-activedescendant", `assignedToOption${activeRecipientOption}`);
+      }
+
+      function updateAssignmentSummary() {
+        const category = $("taskCategory").value, assigneeId = $("assignedTo").value, self = assigneeId === context?.user.id;
+        const recipient = (context?.recipients || []).find(row => row.id === assigneeId);
+        const selfEmployee = self && context?.user.role === "EMPLOYEE";
+        $("approverSummary").hidden = !selfEmployee;
+        $("approverSummary").textContent = selfEmployee ? "No approver is needed. Submitting this self-assigned task completes it automatically." : "";
+        const matching = workload.filter(row => row.assigned_to === assigneeId && !["completed", "cancelled"].includes(row.status));
+        $("workloadSummary").innerHTML = recipient ? `<div class="metric-card">Active tasks<strong>${matching.length}</strong></div><div class="metric-card">Overdue<strong>${matching.filter(row => row.overdue).length}</strong></div><div class="metric-card">Proposed minutes<strong>${matching.reduce((sum,row) => sum + (Number(row.time_needed_minutes) || 0),0)}</strong></div>` : "";
+      }
+
+      function showSection(key) {
+        Object.entries(views).forEach(([name, view]) => { view.hidden = name !== key; });
+        sectionButtons.forEach(button => { if (button.dataset.section === key) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current"); });
+        if (key === "team-tasks") loadTeamTasks().catch(error => { $("teamTaskRows").innerHTML = `<tr><td colspan="8" class="error">${escape(error.message)}</td></tr>`; });
+        if (key === "team-workload" || key === "assign-task") loadWorkload().catch(() => {});
+        if (key === "to-approve") loadApprovals().catch(() => {});
+        if (key === "my-tasks" || key === "to-approve") markTabEventsSeen(key).catch(() => {});
+      }
+
+      async function loadTeamTasks() {
+        const params = new URLSearchParams({ category: currentTeamCategory });
+        if ($("teamPersonFilter").value) params.set("person", $("teamPersonFilter").value);
+        if ($("teamGiverFilter").value) params.set("giver", $("teamGiverFilter").value);
+        if ($("teamStatusFilter").value) params.set("status", $("teamStatusFilter").value);
+        const from = $("teamDeadlineFrom").value, to = $("teamDeadlineTo").value;
+        if (from) params.set("deadlineFrom", dayToIso(from)); if (to) params.set("deadlineTo", dayToIso(to, true));
+        const response = await api(`/api/glatask/team-tasks?${params}`); teamTasks = response.data || []; renderTeamTasks();
+      }
+
+      async function openDetail(id) {
+        try {
+          const response = await api(`/api/glatask/tasks/${encodeURIComponent(id)}`), task = response.data; selectedDetail = task;
+          const sessions = task.sessions || [], submissions = task.submissions || [], events = task.events || [], latest = submissions.at(-1);
+          const running = task.timer_running === true, own = task.assigned_to === context.user.id;
+          const canWork = own && !task.legacy_review_required && !["waiting_approval", "completed", "cancelled"].includes(task.status);
+          const canReview = task.status === "waiting_approval" && (context.user.role === "ADMIN" || task.approver_id === context.user.id);
+          const canCancel = context.user.role === "ADMIN" || task.task_giver_id === context.user.id || (task.task_giver_id === task.assigned_to && task.assigned_to === context.user.id);
+          const admin = context.user.role === "ADMIN";
+          const canEdit = (admin || task.task_giver_id === context.user.id) && (admin || !["completed", "cancelled"].includes(task.status));
+          const canReassign = (admin || (context.user.role === "MANAGER" && task.task_giver_id === context.user.id)) && !["completed", "cancelled"].includes(task.status);
+          const canDelegate = admin && task.status === "waiting_approval";
+          const canReopen = admin && ["completed", "cancelled"].includes(task.status);
+          const canOverride = admin && ["completed", "needs_changes"].includes(task.status) && latest?.decision;
+          const canCorrectSession = admin && sessions.some(row => !row.ended_at);
+          const participant = [task.task_giver_id, task.assigned_to, task.approver_id].includes(context.user.id) || admin;
+          const canRequestCancel = own && task.task_giver_id !== context.user.id && context.user.role !== "ADMIN" && !["completed", "cancelled"].includes(task.status);
+          const selfCompletes = context.user.role === "EMPLOYEE" && task.task_giver_id === task.assigned_to && !task.approver_id;
+          const submitLabel = selfCompletes ? "Submit & complete" : "Submit for approval";
+          const controls = `${canWork ? `<button class="execution-button" data-detail-action="${running ? "pause" : task.status === "not_started" ? "start" : "resume"}" type="button">${running ? "Pause" : task.status === "not_started" ? "Start" : "Resume"}</button>${task.status === "in_progress" ? `<button class="execution-button execution-button--submit" data-detail-action="submit" type="button">${submitLabel}</button>` : ""}` : ""}${canReview ? '<button class="execution-button execution-button--submit" data-detail-action="approve" type="button">Approve</button><button class="execution-button" data-detail-action="request_changes" type="button">Request changes</button>' : ""}${canCancel && !["completed", "cancelled"].includes(task.status) ? '<button class="execution-button" data-detail-action="cancel" type="button">Cancel task</button>' : ""}${canRequestCancel ? '<button class="execution-button" data-detail-action="request_cancel" type="button">Request cancellation</button>' : ""}${canEdit ? '<button class="execution-button" data-detail-action="edit_planning" type="button">Edit planning</button>' : ""}${canReassign ? '<button class="execution-button" data-detail-action="reassign" type="button">Reassign</button>' : ""}${canDelegate ? '<button class="execution-button" data-detail-action="delegate_approval" type="button">Delegate approval</button>' : ""}${canOverride ? '<button class="execution-button" data-detail-action="override_review" type="button">Override review</button>' : ""}${canReopen ? '<button class="execution-button" data-detail-action="reopen" type="button">Reopen task</button>' : ""}${canCorrectSession ? '<button class="execution-button" data-detail-action="correct_session" type="button">Correct running session</button>' : ""}${participant && own ? '<button class="execution-button" data-detail-action="request_change" type="button">Request task change</button>' : ""}${participant ? '<button class="execution-button" data-detail-action="comment" type="button">Add comment</button>' : ""}`;
+          const sessionList = sessions.map(row => `<li>${escape(row.worker_name)} · ${escape(stamp(row.started_at))} to ${row.ended_at ? escape(stamp(row.ended_at)) : "running"} (${timerLabel(row.actual_seconds)})${row.correction_reason ? ` · ${escape(row.correction_reason)}` : ""}</li>`).join("") || "<li>No recorded work sessions.</li>";
+          const timingLine = task.timer_visible ? `<br><strong>Actual:</strong> <span data-live-detail-timer>${timerLabel(elapsedSeconds(task))}</span>` : "";
+          const timingBlock = task.timer_visible ? `<div class="detail-block"><h3>Time sessions</h3><ul class="detail-list">${sessionList}</ul></div>` : "";
+          const submissionList = submissions.map(row => { const onTime = row.submitted_at && task.submission_deadline ? Date.parse(row.submitted_at) <= Date.parse(task.submission_deadline) : null; const delivery = onTime === null ? "" : onTime ? " · on time" : " · after deadline"; const result = row.decision || (task.status === "completed" && task.task_giver_id === task.assigned_to && !task.approver_id ? "Completed on submission" : "Pending review"); return `<li>Version ${row.version} · ${escape(stamp(row.submitted_at))}${delivery} · ${linkHtml(row.execution_link)} · ${escape(result)}${row.feedback ? ` · ${escape(row.feedback)}` : ""}</li>`; }).join("") || "<li>No submissions yet.</li>";
+          const eventList = events.map(row => `<li>${escape(stamp(row.created_at))} · ${escape(row.actor_name)} · ${escape(row.event_type.replaceAll("_", " "))}${row.reason ? ` · ${escape(row.reason)}` : ""}${row.details?.comment ? ` · ${escape(row.details.comment)}` : ""}</li>`).join("") || "<li>No activity yet.</li>";
+          const approverLabel = !task.approver_id && task.task_giver_id === task.assigned_to ? "Approval" : "Approver";
+          const approverText = !task.approver_id && task.task_giver_id === task.assigned_to ? "Not required" : task.approver_name || "Not assigned";
+          $("taskDetailContent").innerHTML = `<p>${statusHtml(task)} <span class="badge">${escape(task.category || "Unmapped")}</span></p><p><strong>Task given by:</strong> ${escape(task.task_giver_name)}<br><strong>Assigned to:</strong> ${escape(task.assigned_to_name)}<br><strong>${approverLabel}:</strong> ${escape(approverText)}<br><strong>Deadline:</strong> ${escape(stamp(task.submission_deadline))}${task.original_deadline_at && task.original_deadline_at !== task.submission_deadline ? `<br><strong>Original deadline:</strong> ${escape(stamp(task.original_deadline_at))}` : ""}<br><strong>Estimate:</strong> ${task.time_needed_minutes || "—"} min${task.original_time_needed_minutes && task.original_time_needed_minutes !== task.time_needed_minutes ? ` (original ${task.original_time_needed_minutes} min)` : ""}${timingLine}<br><strong>Task link:</strong> ${linkHtml(task.task_link)}${latest ? `<br><strong>Execution Link:</strong> ${linkHtml(latest.execution_link)}` : ""}</p><div class="execution-actions">${controls}</div>${timingBlock}<div class="detail-block"><h3>Submissions and review</h3><ul class="detail-list">${submissionList}</ul></div><div class="detail-block"><h3>Activity history</h3><ul class="detail-list">${eventList}</ul></div>`;
+          $("taskDetailDialog").showModal();
+        } catch (error) { window.alert(error.message || "Could not load task details."); }
+      }
+
+      async function performAction(action, taskId, payload = {}) {
+        const known = [selectedDetail, ...tasks, ...approvals].find(row => String(row?.id) === String(taskId));
+        const body = { action, ...(known?.version ? { version: known.version } : {}), ...payload };
+        await api(`/api/glatask/tasks/${encodeURIComponent(taskId)}/actions`, { method: "POST", body: JSON.stringify(body) });
+        const reopenDetail = selectedDetail?.id === taskId && $("taskDetailDialog").open;
+        if (reopenDetail) $("taskDetailDialog").close();
+        await loadAll(); if (reopenDetail) await openDetail(taskId);
+      }
+
+      async function openSubmissionDialog(taskId) {
+        await performAction("stop_for_submission", taskId);
+        const task = [selectedDetail, ...tasks].find(row => String(row?.id) === String(taskId));
+        const selfCompletes = context.user.role === "EMPLOYEE" && task?.task_giver_id === task?.assigned_to && !task?.approver_id;
+        $("executionDialogTitle").textContent = selfCompletes ? "Submit and complete task" : "Submit for approval";
+        $("executionDialogDescription").textContent = selfCompletes
+          ? "Your work time stops when you submit. This self-assigned task will be completed without an approval step. Add the finished-work link below."
+          : "Your work time stops when you choose Submit for approval. Add the finished-work link below.";
+        $("executionSubmitButton").textContent = selfCompletes ? "Submit and complete" : "Submit for approval";
+        $("executionDialog").dataset.taskId = taskId;
+        $("executionDialog").dataset.requestId = crypto.randomUUID();
+        $("executionForm").reset();
+        $("executionDialog").showModal();
+      }
+
+      document.querySelectorAll("[data-my-filter]").forEach(button => button.addEventListener("click", () => { currentMyFilter = button.dataset.myFilter; document.querySelectorAll("[data-my-filter]").forEach(row => row.setAttribute("aria-selected", String(row === button))); renderMyTasks(); }));
+      sectionButtons.forEach(button => button.addEventListener("click", () => showSection(button.dataset.section)));
+      $("runningTaskIndicator").addEventListener("click", event => { const button = event.target.closest("[data-running-detail]"); if (button) openDetail(button.dataset.runningDetail); });
+      document.querySelectorAll("[data-category]").forEach(button => button.addEventListener("click", () => { currentTeamCategory = button.dataset.category; document.querySelectorAll("[data-category]").forEach(row => row.setAttribute("aria-selected", String(row === button))); populatePeopleFilters(); loadTeamTasks().catch(error => window.alert(error.message)); }));
+      $("applyTeamFilters").addEventListener("click", () => loadTeamTasks().catch(error => window.alert(error.message)));
+      function closeNotificationPopover(restoreFocus = false) {
+        $("notificationPanel").hidden = true;
+        $("notificationToggle").setAttribute("aria-expanded", "false");
+        if (restoreFocus) $("notificationToggle").focus();
+      }
+      $("notificationToggle").addEventListener("click", () => {
+        const panel = $("notificationPanel"), opening = panel.hidden;
+        panel.hidden = !opening;
+        $("notificationToggle").setAttribute("aria-expanded", String(opening));
+      });
+      document.addEventListener("click", event => {
+        if (!event.target.closest("#notificationPopover")) closeNotificationPopover();
+      });
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !$("notificationPanel").hidden) {
+          event.preventDefault();
+          closeNotificationPopover(true);
+        }
+      });
+      $("markNotificationsRead").addEventListener("click", async () => {
+        const ids = notifications.filter(row => !row.read_at).map(row => row.id);
+        if (!ids.length) return;
+        try { await api("/api/glatask/notifications/read", { method: "POST", body: JSON.stringify({ notification_ids: ids }) }); await loadAll(); await loadNotifications(); }
+        catch (error) { window.alert(error.message || "Could not mark notifications read."); }
+      });
+      $("notificationRows").addEventListener("click", async event => {
+        const button = event.target.closest("[data-notification-task]"); if (!button) return;
+        closeNotificationPopover();
+        try {
+          if (button.dataset.notificationId) await api("/api/glatask/notifications/read", { method: "POST", body: JSON.stringify({ notification_ids: [button.dataset.notificationId] }) });
+          await loadAll(); await loadNotifications(); await openDetail(button.dataset.notificationTask);
+        } catch (error) { window.alert(error.message || "Could not open this task."); }
+      });
+      $("addSelfTask").addEventListener("click", () => { showSection("assign-task"); $("assignTaskFormPanel").hidden = false; $("addTaskButton").setAttribute("aria-expanded", "true"); $("assignedToSearch").value = ""; $("assignedTo").value = ""; filterRecipients(); selectRecipient(context.user.id); });
+      $("addTaskButton").addEventListener("click", () => { const opening = $("assignTaskFormPanel").hidden; $("assignTaskFormPanel").hidden = !opening; $("addTaskButton").setAttribute("aria-expanded", String(opening)); $("allocationTimeInput").value = stamp(new Date()); });
+      $("taskCategory").addEventListener("change", () => filterRecipients());
+      $("assignedToSearch").addEventListener("focus", () => filterRecipients(true));
+      $("assignedToSearch").addEventListener("input", () => { $("assignedTo").value = ""; setFieldError("assignedTo", ""); filterRecipients(true); });
+      $("assignedToToggle").addEventListener("click", () => {
+        const opening = $("assignedToOptions").hidden;
+        if (opening) { $("assignedToSearch").focus(); filterRecipients(true); }
+        else closeRecipientOptions();
+      });
+      $("assignedToSearch").addEventListener("keydown", event => {
+        if (event.key === "ArrowDown" && !$("assignedToOptions").hidden) { event.preventDefault(); setActiveRecipient(activeRecipientOption + 1); }
+        else if (event.key === "ArrowUp" && !$("assignedToOptions").hidden) { event.preventDefault(); setActiveRecipient(activeRecipientOption - 1); }
+        else if (event.key === "Enter" && !$("assignedToOptions").hidden && recipientMatches.length) { event.preventDefault(); selectRecipient(recipientMatches[activeRecipientOption]?.id || recipientMatches[0].id); }
+        else if (event.key === "Escape") { closeRecipientOptions(); event.preventDefault(); $("assignedToSearch").setAttribute("aria-expanded", "false"); }
+      });
+      $("assignedToOptions").addEventListener("mousedown", event => { if (event.target.closest("[data-recipient-id]")) event.preventDefault(); });
+      $("assignedToOptions").addEventListener("click", event => { const option = event.target.closest("[data-recipient-id]"); if (option) selectRecipient(option.dataset.recipientId); });
+      document.addEventListener("click", event => { if (!event.target.closest(".recipient-picker") && !event.target.closest("#assignedToOptions")) closeRecipientOptions(); });
+      document.body.appendChild($("assignedToOptions"));
+      window.addEventListener("resize", positionRecipientOptions);
+      window.addEventListener("scroll", positionRecipientOptions, true);
+      ["taskCategory", "taskNameInput", "taskLinkInput", "submissionDeadlineInput", "timeNeededInput"].forEach(id => {
+        $(id).addEventListener("input", () => setFieldError(id, ""));
+        $(id).addEventListener("change", () => setFieldError(id, ""));
+      });
+
+      $("assignTaskForm").addEventListener("submit", async event => {
+        event.preventDefault(); const form = event.currentTarget, button = $("saveTaskButton"), data = new FormData(form);
+        clearAssignmentErrors(); $("assignmentStatus").textContent = "";
+        const link = String(data.get("taskLink") || "").trim(), deadline = istInputToIso(data.get("submissionDeadline"));
+        const taskName = String(data.get("taskName") || "").trim(), estimate = Number(data.get("timeNeeded"));
+        const errors = [
+          ["taskCategory", !$("taskCategory").value ? "Choose a category." : ""],
+          ["assignedTo", !$("assignedTo").value ? "Choose an eligible person." : ""],
+          ["taskNameInput", !taskName ? "Enter a task name." : ""],
+          ["taskLinkInput", link && !safeUrl(link) ? "Enter a valid HTTP or HTTPS link." : ""],
+          ["submissionDeadlineInput", !deadline ? "Enter a valid submission deadline in IST." : ""],
+          ["timeNeededInput", !Number.isInteger(estimate) || estimate <= 0 ? "Enter a positive whole number of minutes." : ""]
+        ];
+        const invalid = errors.find(([, message]) => message);
+        if (invalid) { setFieldError(...invalid); (invalid[0] === "assignedTo" ? $("assignedToSearch") : $(invalid[0])).focus(); return; }
+        if (!creationRequestId) creationRequestId = crypto.randomUUID();
+        const payload = { creation_request_id: creationRequestId, assigned_to: $("assignedTo").value, category: $("taskCategory").value, task_name: taskName, task_link: link || null, submission_deadline: deadline, time_needed_minutes: estimate };
+        button.disabled = true;
+        try { const response = await api("/api/glatask/tasks", { method: "POST", body: JSON.stringify(payload) }), savedTask = response.data?.task || response.data; creationRequestId = null; $("assignmentStatus").textContent = "Task assigned and saved."; form.reset(); $("assignTaskFormPanel").hidden = true; $("addTaskButton").setAttribute("aria-expanded", "false"); await loadAll(); if (payload.assigned_to === context.user.id) showSection("my-tasks"); if (savedTask?.id) await openDetail(savedTask.id); }
+        catch (error) {
+          const message = error.message || "Task could not be assigned.", field = assignmentErrorField(message);
+          $("assignmentStatus").textContent = field ? "Correct the highlighted field and try again." : message;
+          if (field) { setFieldError(field, message); (field === "assignedTo" ? $("assignedToSearch") : $(field)).focus(); }
+        }
+        finally { button.disabled = false; }
+      });
+
+      $("taskRows").addEventListener("click", async event => {
+        const detail = event.target.closest("[data-detail]"), button = event.target.closest("[data-action]");
+        if (detail) return openDetail(detail.dataset.detail);
+        if (!button) return;
+        try { if (button.dataset.action === "open-submit") await openSubmissionDialog(button.dataset.taskId); else await performAction(button.dataset.action, button.dataset.taskId); }
+        catch (error) { window.alert(error.message || "Task action failed."); }
+      });
+      $("approvalRows").addEventListener("click", async event => {
+        const button = event.target.closest("[data-action]"); if (!button) return;
+        const action = button.dataset.action === "request-changes" ? "request_changes" : "approve";
+        const feedback = action === "request_changes" ? window.prompt("Feedback required for rework:") : "";
+        if (action === "request_changes" && !feedback?.trim()) return;
+        try { await performAction(action, button.dataset.taskId, action === "request_changes" ? { feedback } : {}); } catch (error) { window.alert(error.message || "Review failed."); }
+      });
+      $("taskDetailContent").addEventListener("click", async event => {
+        const button = event.target.closest("[data-detail-action]"); if (!button || !selectedDetail) return;
+        let action = button.dataset.detailAction, payload = {};
+        if (action === "submit") { await openSubmissionDialog(selectedDetail.id); return; }
+        if (action === "request_changes") { const feedback = window.prompt("Feedback required for rework:"); if (!feedback?.trim()) return; payload = { feedback }; if (context.user.role === "ADMIN" && selectedDetail.approver_id !== context.user.id) { const reason = window.prompt("Admin review override reason:"); if (!reason?.trim()) return; payload.reason = reason; } }
+        if (action === "cancel") { const reason = window.prompt("Why are you cancelling this task?"); if (!reason?.trim()) return; payload = { reason }; }
+        if (action === "request_change" || action === "comment" || action === "request_cancel") { const comment = window.prompt(action === "request_change" ? "Describe the change you are requesting:" : action === "request_cancel" ? "Explain why you are requesting cancellation:" : "Add a comment:"); if (!comment?.trim()) return; payload = { comment }; if (action === "request_change" || action === "request_cancel") payload.reason = comment.trim(); }
+        if (action === "edit_planning") {
+          const task = selectedDetail, task_name = window.prompt("Task name (leave blank to keep current):", task.task_name);
+          if (task_name === null) return;
+          const task_link = window.prompt("Task link (leave blank to keep current):", task.task_link || ""); if (task_link === null) return;
+          const deadlineText = window.prompt("Submission deadline ISO value with timezone, e.g. 2026-12-10T18:00:00+05:30 (leave blank to keep current):", task.submission_deadline || ""); if (deadlineText === null) return;
+          const estimateText = window.prompt("Time needed in whole minutes (leave blank to keep current):", String(task.time_needed_minutes || "")); if (estimateText === null) return;
+          payload = {};
+          if (task_name.trim() && task_name.trim() !== task.task_name) payload.task_name = task_name.trim();
+          if (task_link.trim() && task_link.trim() !== (task.task_link || "")) payload.task_link = task_link.trim();
+          if (deadlineText.trim() && deadlineText.trim() !== task.submission_deadline) { const parsed = new Date(deadlineText); if (Number.isNaN(parsed.getTime())) return window.alert("Enter a valid deadline with timezone."); payload.submission_deadline = parsed.toISOString(); }
+          if (estimateText.trim() && Number(estimateText) !== Number(task.time_needed_minutes)) { if (!Number.isInteger(Number(estimateText)) || Number(estimateText) <= 0) return window.alert("Estimate must be a positive whole number of minutes."); payload.time_needed_minutes = Number(estimateText); }
+          if (context.user.role === "ADMIN") {
+            const category = window.prompt(`Category (${["E-Commerce", "Performance", "Socials", "Operations", "Technology"].join(", ")}; blank keeps current):`, task.category || "");
+            if (category === null) return;
+            if (category.trim() && category.trim() !== task.category) payload.category = category.trim();
+            if (!task.approver_id) { const approverId = window.prompt("Approver employee UUID (leave blank to set later):"); if (approverId === null) return; if (approverId.trim()) payload.approver_id = approverId.trim(); }
+          }
+          if (!Object.keys(payload).length) return;
+          const commitmentChanged = Object.hasOwn(payload, "submission_deadline") || Object.hasOwn(payload, "time_needed_minutes");
+          if (context.user.role === "ADMIN" || commitmentChanged) { const reason = window.prompt("Reason for this planning change:"); if (!reason?.trim()) return; payload.reason = reason; }
+          action = "update_planning";
+        }
+        if (action === "reassign") {
+          const task = selectedDetail;
+          const choices = context.recipients.filter(row => context.user.role === "ADMIN" || (context.recipientCategories?.[row.id] || []).includes(task.category));
+          if (!choices.length) return window.alert("No eligible recipient is configured for this category.");
+          const list = choices.map((row, index) => `${index + 1}. ${row.name}`).join("\n");
+          const chosen = Number(window.prompt(`Choose a new assignee:\n${list}`));
+          if (!Number.isInteger(chosen) || chosen < 1 || chosen > choices.length) return;
+          payload.assigned_to = choices[chosen - 1].id;
+          if (context.user.role === "ADMIN") { const category = window.prompt(`Category (${["E-Commerce", "Performance", "Socials", "Operations", "Technology"].join(", ")}; blank keeps current):`, task.category || ""); if (category === null) return; if (category.trim()) payload.category = category.trim(); }
+          const reason = window.prompt("Reason for reassignment:"); if (!reason?.trim()) return; payload.reason = reason;
+          if (context.user.role === "ADMIN") { const approvers = context.approvers.filter(row => row.id !== payload.assigned_to && (context.approverCategories?.[row.id] || []).includes(payload.category || task.category)); if (approvers.length) { const selected = window.prompt(`Approver UUID (blank keeps ${context.user.name}):\n${approvers.map(row => `${row.name}: ${row.id}`).join("\n")}`); if (selected === null) return; if (selected.trim()) payload.approver_id = selected.trim(); } }
+        }
+        if (action === "delegate_approval") {
+          const candidates = context.approvers.filter(row => row.id !== selectedDetail.assigned_to);
+          if (!candidates.length) return window.alert("No eligible manager approver is configured for this category.");
+          const approverId = window.prompt(`Approver UUID:\n${candidates.map(row => `${row.name}: ${row.id}`).join("\n")}`); if (!approverId?.trim()) return; payload.approver_id = approverId.trim();
+          const reason = window.prompt("Reason for delegation:"); if (!reason?.trim()) return; payload.reason = reason;
+        }
+        if (action === "reopen") {
+          const status = window.prompt("Reopen as 1 = Not started or 2 = Needs changes:"); if (!status || !["1", "2"].includes(status.trim())) return; payload.new_status = status.trim() === "1" ? "not_started" : "needs_changes";
+          const reason = window.prompt("Reason for reopening:"); if (!reason?.trim()) return; payload.reason = reason;
+        }
+        if (action === "override_review") {
+          const decision = window.prompt("Override decision: enter approved or changes_requested:"); if (!decision || !["approved", "changes_requested"].includes(decision.trim())) return; payload.decision = decision.trim();
+          if (payload.decision === "changes_requested") { const feedback = window.prompt("Feedback required for rework:"); if (!feedback?.trim()) return; payload.feedback = feedback; }
+          const reason = window.prompt("Reason for overriding the prior review:"); if (!reason?.trim()) return; payload.reason = reason;
+        }
+        if (action === "correct_session") {
+          const session = (selectedDetail.sessions || []).find(row => !row.ended_at); if (!session) return;
+          const endText = window.prompt("Corrected stop time in ISO format with timezone:", new Date().toISOString()); if (!endText) return; const endDate = new Date(endText); if (Number.isNaN(endDate.getTime()) || endDate < new Date(session.started_at)) return window.alert("Stop time must be after the session start.");
+          const reason = window.prompt("Reason for correcting this session:"); if (!reason?.trim()) return; payload.session_id = session.id; payload.ended_at = endDate.toISOString(); payload.reason = reason;
+        }
+        try { await performAction(action, selectedDetail.id, payload); } catch (error) { window.alert(error.message || "Task action failed."); }
+      });
+      $("executionForm").addEventListener("submit", async event => {
+        event.preventDefault(); const button = event.currentTarget.querySelector('[type="submit"]'), taskId = $("executionDialog").dataset.taskId;
+        const executionLink = safeUrl($("executionLinkInput").value.trim()); if (!executionLink) return window.alert("Enter a valid HTTP or HTTPS Execution Link.");
+        button.disabled = true;
+        if (!$("executionDialog").dataset.requestId) $("executionDialog").dataset.requestId = crypto.randomUUID();
+        try { await performAction("submit", taskId, { execution_link: executionLink, request_id: $("executionDialog").dataset.requestId }); $("executionDialog").close(); delete $("executionDialog").dataset.requestId; }
+        catch (error) { window.alert(error.message || "Submission failed."); } finally { button.disabled = false; }
+      });
+      $("cancelExecutionSubmit").addEventListener("click", () => { $("executionDialog").close(); delete $("executionDialog").dataset.requestId; }); $("closeTaskDetail").addEventListener("click", () => $("taskDetailDialog").close());
+      async function connectRealtime() {
+        if (!window.io) {
+          await new Promise(resolve => { const script = document.createElement("script"); script.src = "/socket.io/socket.io.js"; script.onload = resolve; script.onerror = resolve; document.head.appendChild(script); });
+        }
+        if (!window.io) return;
+        const socket = window.io({ withCredentials: true });
+        socket.on("glatask:update", () => {
+          $("pageStatus").textContent = "A task was updated. Your lists are refreshing.";
+          loadAll().catch(() => {});
+        });
+      }
+      window.PremiumUX?.initLogout(); window.PremiumUX?.fetchCurrentUser().then(user => { if (user) window.PremiumUX.applyNavAccess(user); });
+      connectRealtime();
+      loadAll().catch(error => { $("pageStatus").textContent = error.message || "Could not load GlaTask."; $("taskRows").innerHTML = `<tr><td colspan="6" class="error">${escape(error.message || "Could not load tasks.")}</td></tr>`; });
+      window.setInterval(() => {
+        if (workload.some(task => task.timer_visible && task.timer_running)) renderWorkload();
+        if (selectedDetail?.timer_visible && selectedDetail.timer_running) {
+          const timer = document.querySelector("[data-live-detail-timer]");
+          if (timer) timer.textContent = timerLabel(elapsedSeconds(selectedDetail));
+        }
+      }, 1000);
+      window.setInterval(() => loadNotifications().catch(() => {}), 60_000);
+    })();
+  </script>
+
+</body>
+</html>

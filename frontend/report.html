@@ -1,0 +1,4036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script src="./js/session-guard.js?v=20260915"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Report Workspace</title>
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20261022">
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --bg: #eef2f7;
+      --surface: rgba(255, 255, 255, 0.9);
+      --surface-strong: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: rgba(148, 163, 184, 0.28);
+      --shadow: 0 18px 44px rgba(15, 23, 42, 0.10);
+      --blue: #2563eb;
+      --cyan: #0891b2;
+      --teal: #14b8a6;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+      --slate: #0f172a;
+      --pink: #db2777;
+    }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: "Segoe UI", "Inter", Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(37, 99, 235, 0.12), transparent 28%),
+        radial-gradient(circle at top right, rgba(20, 184, 166, 0.10), transparent 24%),
+        linear-gradient(180deg, #f7fafc 0%, var(--bg) 100%);
+    }
+    .workspace-shell {
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: clamp(14px, 2vw, 24px);
+      display: grid;
+      grid-template-columns: 264px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .report-sidebar {
+      position: sticky;
+      top: 16px;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96));
+      color: #e2e8f0;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .sidebar-brand {
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background:
+        radial-gradient(circle at top right, rgba(56, 189, 248, 0.22), transparent 34%),
+        linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96));
+    }
+    .sidebar-brand h2 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+    .sidebar-brand p {
+      margin: 8px 0 0;
+      color: rgba(226, 232, 240, 0.76);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .sidebar-nav {
+      display: grid;
+      gap: 8px;
+      padding: 14px;
+    }
+    .sidebar-link {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 16px;
+      padding: 12px 13px;
+      background: rgba(255, 255, 255, 0.03);
+      transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease;
+    }
+    .sidebar-link:hover {
+      transform: translateY(-1px);
+      border-color: rgba(56, 189, 248, 0.44);
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .sidebar-link.active {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.22), rgba(20, 184, 166, 0.16));
+      border-color: rgba(56, 189, 248, 0.50);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    }
+    .sidebar-link strong {
+      display: block;
+      font-size: 14px;
+      letter-spacing: 0.01em;
+    }
+    .sidebar-link small {
+      display: block;
+      margin-top: 5px;
+      color: rgba(226, 232, 240, 0.70);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .sidebar-footer {
+      padding: 0 14px 14px;
+    }
+    .sidebar-footer .hint {
+      padding: 12px 13px;
+      border-radius: 16px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(226, 232, 240, 0.78);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .report-main {
+      min-width: 0;
+      display: grid;
+      gap: 16px;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      background:
+        linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96) 50%, rgba(8, 145, 178, 0.92));
+      color: #fff;
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+    .hero::before,
+    .hero::after {
+      content: "";
+      position: absolute;
+      border-radius: 999px;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(255,255,255,0.18), transparent 64%);
+    }
+    .hero::before { width: 260px; height: 260px; top: -110px; right: -80px; }
+    .hero::after { width: 180px; height: 180px; bottom: -100px; left: 44%; }
+    .hero-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.9fr);
+      gap: 18px;
+      align-items: end;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 2.7vw, 44px);
+      line-height: 1.03;
+      letter-spacing: -0.04em;
+    }
+    .hero p {
+      margin: 0;
+      max-width: 760px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: rgba(226, 232, 240, 0.90);
+    }
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+    }
+    .incentive-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 30px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.10);
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .incentive-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .incentive-formula {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.035);
+      border: 1px dashed var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .incentive-formula strong { color: var(--ink); }
+    .incentive-settings-group {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px 16px 14px;
+      margin: 0 0 14px;
+    }
+    .incentive-settings-group legend {
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .incentive-settings-group .hint {
+      display: block;
+      margin: 0 0 8px;
+    }
+    .incentive-rule-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      padding: 7px 0;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .incentive-rule-row:first-of-type { border-top: none; }
+    .incentive-rule-row input {
+      width: 100px;
+      text-align: right;
+    }
+    .incentive-ladder {
+      list-style: none;
+      margin: 10px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .incentive-ladder li {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      color: var(--muted);
+    }
+    .incentive-ladder li.is-active {
+      background: rgba(37, 99, 235, 0.10);
+      color: var(--ink);
+      font-weight: 800;
+    }
+    .hero-meta {
+      display: grid;
+      gap: 10px;
+      justify-items: end;
+    }
+    .hero-meta-card {
+      width: 100%;
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(14px);
+    }
+    .hero-meta-card strong {
+      display: block;
+      margin-top: 5px;
+      font-size: 20px;
+      letter-spacing: -0.03em;
+    }
+    .hero-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 18px 0;
+    }
+    .panel-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .panel-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .panel-body { padding: 16px 18px 18px; }
+    .filters {
+      display: grid;
+      gap: 12px;
+    }
+    .filter-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .field-group {
+      display: grid;
+      gap: 8px;
+    }
+    .field-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .segmented {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .segmented button,
+    .btn {
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+      white-space: nowrap;
+    }
+    .segmented button {
+      background: transparent;
+      color: var(--muted);
+    }
+    .segmented button:hover,
+    .btn:hover { transform: translateY(-1px); }
+    .segmented button { background: #f3f4f6; color: #374151; }
+    .segmented button.active {
+      background: #d1d5db;
+      color: #1f2937;
+    }
+    input, select {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      outline: none;
+      background: #fff;
+      font-family: inherit;
+      min-width: 0;
+    }
+    input:focus, select:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+    }
+    .date-range-inputs {
+      display: none;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .date-range-inputs.visible { display: flex; }
+    .field-inline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--blue), var(--cyan)); color: #fff; }
+    .btn-ghost { background: #e2e8f0; color: #0f172a; }
+    .btn-refresh { background: #0f172a; color: #fff; }
+    .btn:disabled { opacity: 0.65; cursor: not-allowed; }
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .metric-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      min-height: 116px;
+    }
+    .metric-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 4px;
+      background: linear-gradient(180deg, var(--cyan), var(--teal));
+    }
+    .metric-card.total::before { background: linear-gradient(180deg, var(--slate), #334155); }
+    .metric-card.rto::before { background: linear-gradient(180deg, var(--amber), #f59e0b); }
+    .metric-card.cancelled::before { background: linear-gradient(180deg, var(--red), #f97316); }
+    .metric-card.net::before { background: linear-gradient(180deg, var(--green), #22c55e); }
+    .metric-card.percent::before { background: linear-gradient(180deg, var(--blue), #06b6d4); }
+    .metric-card.c2p::before { background: linear-gradient(180deg, var(--teal), #10b981); }
+    .metric-card.quick::before { background: linear-gradient(180deg, var(--blue), #60a5fa); }
+    .metric-card.pickup::before { background: linear-gradient(180deg, var(--teal), #2dd4bf); }
+    .metric-card.range::before { background: linear-gradient(180deg, var(--pink), #f472b6); }
+    .metric-card.transfer::before { background: linear-gradient(180deg, #f97316, #fb7185); }
+    .metric-card.clickable { cursor: pointer; }
+    .metric-card.clickable:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 18px 34px rgba(15, 23, 42, 0.12);
+    }
+    .metric-card.clickable.is-open {
+      border-color: rgba(220, 38, 38, 0.25);
+      box-shadow: 0 18px 34px rgba(220, 38, 38, 0.12);
+    }
+    .tp-team-performance-only, .tp-cod-report-only, .tp-abc-report-only, .tp-ops-report-only, .tp-ofd-ndr-rto-report-only { display: none !important; }
+    .metric-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .metric-value {
+      margin-top: 10px;
+      font-size: clamp(24px, 2vw, 34px);
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .metric-sub {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .view-stack {
+      display: grid;
+      gap: 16px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .cod-cancel-breakdown {
+      display: grid;
+      gap: 14px;
+    }
+    .breakdown-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .breakdown-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .breakdown-note {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .breakdown-grid .metric-card {
+      min-height: 96px;
+      border-radius: 14px;
+    }
+    .breakdown-grid .metric-value {
+      font-size: clamp(20px, 1.8vw, 30px);
+    }
+    .ops-metric-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .journey-metric-grid {
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+    }
+    .report-table-wrap {
+      overflow: hidden;
+    }
+    .incentive-agent-table-wrap {
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .report-table th,
+    .report-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(148,163,184,0.18);
+      text-align: left;
+      white-space: nowrap;
+    }
+    .report-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: rgba(248,250,252,0.96);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .report-table td.num,
+    .report-table th.num {
+      text-align: right;
+    }
+    .report-table tbody tr:hover {
+      background: rgba(37,99,235,0.04);
+    }
+    .donut-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+    }
+    .donut {
+      position: relative;
+      width: 196px;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      margin: 0 auto;
+      background: conic-gradient(var(--green) 0 70%, var(--amber) 70% 85%, var(--red) 85% 100%);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.70), 0 12px 30px rgba(15,23,42,0.08);
+    }
+    .donut-center {
+      position: absolute;
+      inset: 26px;
+      border-radius: 50%;
+      background: #fff;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      box-shadow: inset 0 0 0 1px rgba(148,163,184,0.16);
+    }
+    .donut-center strong {
+      display: block;
+      font-size: 34px;
+      line-height: 1;
+      letter-spacing: -0.04em;
+    }
+    .donut-center span {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .legend {
+      display: grid;
+      gap: 10px;
+    }
+    .legend-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      border-radius: 14px;
+      border: 1px solid rgba(148,163,184,0.18);
+      background: rgba(15,23,42,0.03);
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .legend-item .left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .legend-item small {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+    }
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.20);
+      background: rgba(255,255,255,0.66);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--slate);
+    }
+    .trend-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chart-shell {
+      position: relative;
+      min-height: 330px;
+      border-radius: 18px;
+      border: 1px solid rgba(148,163,184,0.20);
+      background:
+        linear-gradient(180deg, rgba(15,23,42,0.02), rgba(15,23,42,0.00)),
+        #fff;
+      overflow: hidden;
+    }
+    .chart-frame {
+      position: relative;
+      min-height: 330px;
+    }
+    .chart-svg {
+      width: 100%;
+      height: 330px;
+      display: block;
+    }
+    .chart-tooltip {
+      position: absolute;
+      z-index: 30;
+      transform: translate(12px, 12px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 120ms ease;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94));
+      color: #fff;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      max-width: 280px;
+      box-shadow: 0 18px 44px rgba(15,23,42,0.24);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .chart-tooltip.visible { opacity: 1; }
+    .chart-tooltip strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .chart-dot {
+      transition: transform 120ms ease, r 120ms ease;
+    }
+    .chart-dot:hover {
+      transform: scale(1.15);
+    }
+    .empty-state {
+      display: grid;
+      place-items: center;
+      min-height: 330px;
+      padding: 28px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .abc-groups {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .ops-table-shell {
+      max-height: 388px;
+      overflow: auto;
+      border-top: 1px solid rgba(148,163,184,0.16);
+    }
+    .journey-table-shell {
+      max-height: 438px;
+      overflow: auto;
+      border-top: 1px solid rgba(148,163,184,0.16);
+    }
+    .journey-details {
+      min-width: 240px;
+      white-space: normal;
+      line-height: 1.45;
+    }
+    .journey-details strong {
+      display: block;
+      font-size: 13px;
+    }
+    .journey-details small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .journey-flag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 42px;
+      min-height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.12);
+      color: #166534;
+      border: 1px solid rgba(22, 163, 74, 0.18);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .bucket-card {
+      border-radius: 18px;
+      border: 1px solid rgba(148,163,184,0.20);
+      background: linear-gradient(180deg, #fff, rgba(248,250,252,0.95));
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.07);
+      overflow: hidden;
+    }
+    .bucket-head {
+      padding: 14px 15px 0;
+    }
+    .bucket-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .bucket-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .bucket-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 14px 15px 15px;
+    }
+    .bucket-metric {
+      border-radius: 14px;
+      border: 1px solid rgba(148,163,184,0.18);
+      background: rgba(15,23,42,0.03);
+      padding: 12px 12px 11px;
+      min-height: 86px;
+    }
+    .bucket-metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .bucket-metric strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 24px;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .bucket-metric small {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .productivity-shell {
+      display: grid;
+      gap: 16px;
+    }
+    .productivity-print-header {
+      display: none;
+    }
+    .productivity-print-report {
+      display: none;
+    }
+    .productivity-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 0 2px;
+    }
+    #tpCustomDates {
+      width: 100%;
+      flex: 0 0 100%;
+    }
+    .productivity-status {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .productivity-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .productivity-kpi-grid .metric-card {
+      min-height: 104px;
+    }
+    .productivity-board {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .productivity-panel {
+      border-radius: 18px;
+      border: 1px solid rgba(148,163,184,0.20);
+      background: linear-gradient(180deg, #fff, rgba(248,250,252,0.94));
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+    .productivity-panel-head {
+      padding: 14px 15px 0;
+    }
+    .productivity-panel-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .productivity-panel-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .productivity-panel-body {
+      padding: 14px 15px 15px;
+      display: grid;
+      gap: 12px;
+    }
+    .productivity-palette,
+    .productivity-team-zone {
+      border-radius: 16px;
+      border: 1px solid rgba(148,163,184,0.18);
+      background: rgba(15,23,42,0.03);
+      padding: 12px;
+      min-height: 126px;
+    }
+    .productivity-zone-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .productivity-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 38px;
+    }
+    .productivity-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.22);
+      background: #fff;
+      color: var(--slate);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: grab;
+      user-select: none;
+      box-shadow: 0 8px 16px rgba(15,23,42,0.05);
+    }
+    .productivity-chip:active { cursor: grabbing; }
+    .productivity-chip.agent {
+      background: linear-gradient(135deg, rgba(37,99,235,0.08), rgba(8,145,178,0.10));
+    }
+    .productivity-chip.metric {
+      background: linear-gradient(135deg, rgba(22,163,74,0.08), rgba(14,165,233,0.10));
+    }
+    .productivity-chip small {
+      display: block;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 10px;
+    }
+    tr[draggable="true"] {
+      cursor: grab;
+    }
+    tr[draggable="true"]:active {
+      cursor: grabbing;
+    }
+    .productivity-team-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .productivity-team {
+      border-radius: 18px;
+      border: 1px solid rgba(148,163,184,0.20);
+      background: linear-gradient(180deg, #fff, rgba(248,250,252,0.96));
+      box-shadow: 0 12px 28px rgba(15,23,42,0.06);
+      overflow: hidden;
+      min-height: 100%;
+    }
+    .productivity-team-top {
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid rgba(148,163,184,0.14);
+      background: linear-gradient(180deg, rgba(248,250,252,0.96), rgba(255,255,255,0.98));
+    }
+    .productivity-team-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+    }
+    .productivity-team-meta {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .productivity-team-body {
+      padding: 12px 14px 14px;
+      display: grid;
+      gap: 12px;
+    }
+    .productivity-team-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: end;
+    }
+    .productivity-team-select {
+      width: 100%;
+      min-height: 38px;
+    }
+    .productivity-team-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .productivity-team-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: rgba(37,99,235,0.10);
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+    .productivity-team-table-wrap {
+      overflow-x: auto;
+      overflow-y: auto;
+      max-width: 100%;
+      border: 1px solid rgba(148,163,184,0.18);
+      border-radius: 14px;
+      background: #fff;
+    }
+    .productivity-team-table {
+      --tp-header-row-1: 30px;
+      --tp-header-row-2: 30px;
+      width: max-content;
+      min-width: 100%;
+      margin: 0;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .productivity-team-table thead tr:first-child th {
+      top: 0;
+      z-index: 4;
+      background: #eef4ff;
+      height: var(--tp-header-row-1);
+      min-height: var(--tp-header-row-1);
+      padding-top: 5px;
+      padding-bottom: 5px;
+      vertical-align: middle;
+    }
+    .productivity-team-table thead tr:nth-child(2) th {
+      top: var(--tp-header-row-1);
+      z-index: 4;
+      background: #f8fbff;
+      height: var(--tp-header-row-2);
+      min-height: var(--tp-header-row-2);
+      padding-top: 5px;
+      padding-bottom: 5px;
+      vertical-align: middle;
+    }
+    .productivity-team-table th,
+    .productivity-team-table td {
+      padding: 8px 9px;
+      border-right: 1px solid rgba(148,163,184,0.18);
+      border-bottom: 1px solid rgba(148,163,184,0.18);
+      vertical-align: middle;
+    }
+    .productivity-team-table thead th {
+      white-space: normal;
+      line-height: 1.2;
+      text-align: center;
+      box-shadow: inset 0 -1px 0 rgba(148,163,184,0.18);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+    }
+    .productivity-team-table tbody td {
+      white-space: nowrap;
+      background: #fff;
+      font-size: 12px;
+    }
+    .productivity-team-table th:first-child,
+    .productivity-team-table td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 3;
+      background: #fff;
+      box-shadow: 1px 0 0 rgba(148,163,184,0.18);
+      text-align: left;
+    }
+    .productivity-team-table thead th:first-child {
+      z-index: 5;
+      background: #eef4ff;
+    }
+    .productivity-team-table th.group {
+      text-align: center;
+      vertical-align: middle;
+    }
+    .productivity-team-table th.agent,
+    .productivity-team-table td.agent {
+      min-width: 170px;
+      width: 170px;
+    }
+    .productivity-team-table th.metric,
+    .productivity-team-table td.metric {
+      min-width: 78px;
+      width: 78px;
+    }
+    .productivity-team-table th.metric.wide,
+    .productivity-team-table td.metric.wide {
+      min-width: 96px;
+      width: 96px;
+    }
+    .productivity-team-table th.metric.xwide,
+    .productivity-team-table td.metric.xwide {
+      min-width: 112px;
+      width: 112px;
+    }
+    .productivity-team-table th.num,
+    .productivity-team-table td.num {
+      text-align: right;
+    }
+    .productivity-team-table td.action,
+    .productivity-team-table th.action {
+      text-align: center;
+      width: 52px;
+      min-width: 52px;
+    }
+    .productivity-team-summary-row td {
+      background: rgba(37,99,235,0.04);
+    }
+    .productivity-team-summary-row td.agent {
+      font-weight: 800;
+      color: var(--slate);
+    }
+    .productivity-team-summary-row td.summary-empty {
+      background: rgba(37,99,235,0.02);
+    }
+    .productivity-team-summary-row td.summary-merge {
+      padding: 6px 8px;
+    }
+    .productivity-team-table td.tp-merged-summary-cell {
+      vertical-align: middle;
+      background: rgba(37,99,235,0.04);
+      font-weight: 700;
+    }
+    .tp-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      align-items: stretch;
+    }
+    .tp-summary-item {
+      display: grid;
+      gap: 2px;
+      padding: 6px 7px;
+      border: 1px solid rgba(148,163,184,0.20);
+      border-radius: 8px;
+      background: #fff;
+      min-width: 0;
+    }
+    .tp-summary-item span {
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      line-height: 1.1;
+    }
+    .tp-summary-item strong {
+      font-size: 12px;
+      line-height: 1.1;
+    }
+    .productivity-team-empty {
+      padding: 12px 2px 2px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .productivity-team-zone + .productivity-team-zone { margin-top: 10px; }
+    .productivity-dropzone {
+      min-height: 92px;
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+    }
+    .productivity-dropzone.is-over {
+      background: rgba(37,99,235,0.06);
+      border-color: rgba(37,99,235,0.35);
+      transform: translateY(-1px);
+    }
+    .productivity-empty {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      padding: 6px 2px 4px;
+    }
+    .productivity-team-footer {
+      padding: 0 14px 14px;
+    }
+    .productivity-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .productivity-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.18);
+      background: rgba(255,255,255,0.86);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--slate);
+    }
+    .productivity-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .is-hidden { display: none !important; }
+    .footer-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 0 4px 8px;
+    }
+    @media (max-width: 1260px) {
+      .workspace-shell { grid-template-columns: 1fr; }
+      .report-sidebar { position: static; }
+      .hero-grid,
+      .filter-row,
+      .summary-grid,
+      .donut-wrap,
+      .abc-groups {
+        grid-template-columns: 1fr;
+      }
+      .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .workspace-shell { padding: 12px; }
+      .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .breakdown-grid { grid-template-columns: 1fr; }
+      .chart-svg { height: 300px; }
+      .chart-shell, .chart-frame, .empty-state { min-height: 300px; }
+      .bucket-grid { grid-template-columns: 1fr; }
+      .productivity-kpi-grid,
+      .productivity-board,
+      .productivity-team-grid {
+        grid-template-columns: 1fr;
+      }
+      .hero { padding: 18px; }
+    }
+    @page {
+      size: A4 landscape;
+      margin: 8mm;
+    }
+    @media print {
+      html, body {
+        background: #fff !important;
+      }
+      body.print-productivity .app-nav,
+      body.print-productivity .report-sidebar,
+      body.print-productivity #filtersPanel,
+      body.print-productivity #codView,
+      body.print-productivity #abcView,
+      body.print-productivity #opsView,
+      body.print-productivity #journeyView,
+      body.print-productivity #productivityView,
+      body.print-productivity .hero,
+      body.print-productivity .footer-note,
+      body.print-productivity .btn,
+      body.print-productivity .logout-link {
+        display: none !important;
+      }
+      body.print-productivity .productivity-print-report {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-flow: row dense;
+        gap: 8px;
+        padding: 0;
+        margin: 0;
+      }
+      body.print-productivity .productivity-print-titlebar {
+        grid-column: 1 / -1;
+        margin: 0 0 6px;
+        padding: 0 0 4px;
+        border-bottom: 1px solid #cbd5e1;
+      }
+      body.print-productivity .productivity-print-titlebar h1 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 800;
+        color: #0f172a;
+      }
+      body.print-productivity .productivity-print-titlebar .meta {
+        margin-top: 3px;
+        color: #475569;
+        font-size: 9px;
+        font-weight: 700;
+      }
+      body.print-productivity .team-report-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 8px;
+        border: 1px solid #cbd5e1;
+        border-radius: 0;
+        overflow: hidden;
+      }
+      body.print-productivity .team-report-block .team-header {
+        padding: 6px 8px;
+        background: #f8fafc;
+        border-bottom: 1px solid #cbd5e1;
+        font-size: 11px;
+        font-weight: 800;
+        color: #0f172a;
+      }
+      body.print-productivity .team-report-block .team-body {
+        padding: 0;
+      }
+      body.print-productivity .team-report-block.is-wide {
+        grid-column: 1 / -1;
+      }
+      body.print-productivity .team-report-block table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      body.print-productivity .team-report-block th,
+      body.print-productivity .team-report-block td {
+        padding: 4px 5px;
+        border-right: 1px solid #cbd5e1;
+        border-bottom: 1px solid #cbd5e1;
+        font-size: 9px;
+        line-height: 1.2;
+        vertical-align: middle;
+      }
+      body.print-productivity .team-report-block thead th {
+        background: #eef2ff;
+        color: #0f172a;
+        font-size: 8px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.01em;
+      }
+      body.print-productivity .team-report-block thead {
+        display: table-header-group;
+      }
+      body.print-productivity .team-report-block tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      body.print-productivity .team-report-block td.agent {
+        font-weight: 800;
+        width: 140px;
+      }
+      body.print-productivity .team-report-block td.team-value {
+        text-align: right;
+        white-space: nowrap;
+      }
+      body.print-productivity .team-report-block td.merge-label {
+        background: #f8fafc;
+        font-weight: 700;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-nav">
+    <a class="app-nav__brand" href="/index.html">
+      <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+    </a>
+    <nav class="app-nav__links">
+      <a href="/index.html">Upload</a>
+      <a href="/work.html">NDR/OFD/RTO</a>
+      <a href="/ops-workspace.html">OPS</a>
+      <a href="/cod-confirmation.html">COD</a>
+      <a href="/abc-workspace.html">ABC</a>
+      <a href="/cs-workspace.html">CS</a>
+      <a href="/report.html?view=cod">Report</a>
+      <a href="/influencer-followup.html" class="app-nav__influencer-tab" aria-label="Instagram Influencer Follow-up" title="Instagram Influencer Follow-up"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.9"></rect><circle cx="12" cy="12" r="4.1" stroke="currentColor" stroke-width="1.9"></circle><circle cx="17.35" cy="6.75" r="1.15" fill="currentColor"></circle></svg></a>
+      <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
+      <a href="/users.html" class="users-link" style="display:none;">Users</a>
+      <a href="/glatask.html">GlaTask</a>
+    </nav>
+    <div class="app-nav__account">
+      <a href="#" class="btn ghost logout-link">Logout</a>
+    </div>
+  </header>
+
+  <main class="workspace-shell">
+    <aside class="report-sidebar">
+      <div class="sidebar-brand">
+        <h2>Report Workspace</h2>
+        <p>One place to switch between COD, ABC, OFD/NDR/RTO, and OPS without losing context.</p>
+      </div>
+      <nav class="sidebar-nav" aria-label="Report sections">
+        <a class="sidebar-link tp-cod-report-only" data-report-link="cod" href="?view=cod">
+          <strong>COD</strong>
+          <small>Agent-tag performance, daily status trend, and C2P.</small>
+        </a>
+        <a class="sidebar-link tp-abc-report-only" data-report-link="abc" href="?view=abc">
+          <strong>ABC</strong>
+          <small>COD vs PREPAID breakdown with values, cancellations, and RTO.</small>
+        </a>
+        <a class="sidebar-link tp-ops-report-only" data-report-link="ops" href="?view=ops">
+          <strong>OPS</strong>
+          <small>Punch and quick-dispatch timing by agent and punched date.</small>
+        </a>
+        <a class="sidebar-link tp-ofd-ndr-rto-report-only" data-report-link="journey" href="?view=journey">
+          <strong>OFD / NDR / RTO</strong>
+          <small>One-row journey rollup with OFD, NDR, RTO, and delivery outcomes.</small>
+        </a>
+        <a class="sidebar-link tp-team-performance-only" data-report-link="productivity" href="?view=productivity">
+          <strong>Team Performance</strong>
+          <small>Drag people into teams and view the team report for the selected date or range.</small>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="hint" id="sidebarHint">Use the view buttons above to switch report context. Filters stay inside each report session.</div>
+      </div>
+    </aside>
+
+    <section class="report-main">
+      <section class="hero">
+        <div class="hero-grid">
+          <div>
+            <h1 id="heroTitle">COD Team Report</h1>
+            <p id="heroSubtitle">Operational KPI view for COD-tagged orders, filtered by date and agent.</p>
+            <div class="hero-badges">
+              <span class="pill" id="heroRange">Range: Today</span>
+              <span class="pill" id="heroAgent">Agent: All Agents</span>
+              <span class="pill" id="heroTag">Tag: COD_</span>
+              <span class="pill" id="heroSource">Source: Shopify tags + Master Orders</span>
+            </div>
+          </div>
+          <div class="hero-meta">
+            <div class="hero-meta-card">
+              <span class="metric-label" style="color: rgba(226,232,240,0.74);">Last refresh</span>
+              <strong id="lastRefresh">-</strong>
+            </div>
+            <div class="hero-meta-grid">
+              <div class="hero-meta-card">
+                <span class="metric-label" style="color: rgba(226,232,240,0.74);">Window</span>
+                <strong id="windowDays">1 day</strong>
+              </div>
+              <div class="hero-meta-card">
+                <span class="metric-label" style="color: rgba(226,232,240,0.74);">Query</span>
+                <strong id="queryState">Ready</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="filtersPanel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Filters</div>
+            <div class="panel-sub" id="filtersSubtitle">Select the reporting window and the agent whose Shopify tag should be used for the match.</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="filters">
+            <div class="filter-row">
+              <div class="field-group">
+                <div class="field-label">Date Range</div>
+                <div class="segmented" id="rangeButtons" role="tablist" aria-label="Date range">
+                  <button type="button" data-range="today" class="active">Today</button>
+                  <button type="button" data-range="yesterday">Yesterday</button>
+                  <button type="button" data-range="custom">Custom</button>
+                </div>
+                <div class="date-range-inputs" id="customDates">
+                  <input type="date" id="fromDate" aria-label="From date">
+                  <input type="date" id="toDate" aria-label="To date">
+                </div>
+              </div>
+              <div class="field-group">
+                <div class="field-label">Agent Name</div>
+                <select id="agentSelect" aria-label="Agent name">
+                  <option value="ALL">All Agents</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-inline">
+              <div class="footer-note" id="filterHint">Today is using the current IST date.</div>
+              <div class="actions">
+                <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
+                <button type="button" class="btn btn-refresh" id="refreshBtn">Refresh</button>
+                <button type="button" class="btn btn-ghost" id="applyBtn">Apply</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="codView" class="view-stack">
+        <section class="metric-grid" id="codMetricGrid">
+          <div class="metric-card total">
+            <div class="metric-label">TOTAL COD Confirmed</div>
+            <div class="metric-value" id="totalCodConfirmed">0</div>
+            <div class="metric-sub">All COD-tagged orders that matched the selected filter.</div>
+          </div>
+          <div class="metric-card rto">
+            <div class="metric-label">RTO</div>
+            <div class="metric-value" id="totalRto">0</div>
+            <div class="metric-sub">Orders marked as RTO, including transit and seller return statuses.</div>
+          </div>
+          <div class="metric-card cancelled clickable" data-cod-breakdown-toggle role="button" tabindex="0" aria-controls="codCancelledBreakdownPanel" aria-expanded="false">
+            <div class="metric-label">ACTUAL CANCELLED</div>
+            <div class="metric-value" id="totalCancelled">0</div>
+            <div class="metric-sub">Cancelled orders after excluding RTO and C2P overlaps. Click for reason split.</div>
+          </div>
+          <div class="metric-card net">
+            <div class="metric-label">NET ORDERS</div>
+            <div class="metric-value" id="netDelivered">0</div>
+            <div class="metric-sub">Computed as total minus cancelled.</div>
+          </div>
+          <div class="metric-card percent">
+            <div class="metric-label">RTO%</div>
+            <div class="metric-value" id="rtoPct">0%</div>
+            <div class="metric-sub">RTO as a share of net orders after cancelled is removed.</div>
+          </div>
+          <div class="metric-card c2p">
+            <div class="metric-label">C2P</div>
+            <div class="metric-value" id="totalC2p">0</div>
+            <div class="metric-sub">Orders with the matching `_C2P` Shopify tag.</div>
+          </div>
+        </section>
+
+        <section class="panel cod-cancel-breakdown is-hidden" id="codCancelledBreakdownPanel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Actual Cancelled Breakdown</div>
+              <div class="panel-sub">Reason-tag counts from deduped Shopify tags. One order can count in more than one bucket.</div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="breakdown-grid">
+              <div class="metric-card cancelled">
+                <div class="metric-label">OFFER NOT APPLIED</div>
+                <div class="metric-value" id="codBreakdownOfferNotApplied">0</div>
+                <div class="metric-sub">Matched from `offer_not_applied`.</div>
+              </div>
+              <div class="metric-card cancelled">
+                <div class="metric-label">CLIENT ASKED TO CANCEL</div>
+                <div class="metric-value" id="codBreakdownClientAskedToCancel">0</div>
+                <div class="metric-sub">Matched from `CX_asked_to_cancel`.</div>
+              </div>
+              <div class="metric-card cancelled">
+                <div class="metric-label">PRODUCT / COLOUR CHANGE</div>
+                <div class="metric-value" id="codBreakdownProductColourChange">0</div>
+                <div class="metric-sub">Matched from `prod/color_changeby_cx`.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="summary-grid">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Status Mix</div>
+                <div class="panel-sub">Overall composition for the selected window.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="donut-wrap">
+                <div style="position: relative; width: 196px; margin: 0 auto;">
+                  <div class="donut" id="donutChart">
+                    <div class="donut-center">
+                      <div>
+                        <strong id="donutValue">0</strong>
+                        <span>Confirmed</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="legend">
+                  <div class="legend-item">
+                    <div class="left"><span class="swatch" style="background: var(--green);"></span>Delivered / Not RTO</div>
+                    <small id="legendDelivered">0</small>
+                  </div>
+                  <div class="legend-item">
+                    <div class="left"><span class="swatch" style="background: var(--amber);"></span>RTO</div>
+                    <small id="legendRto">0</small>
+                  </div>
+                <div class="legend-item">
+                    <div class="left"><span class="swatch" style="background: var(--red);"></span>Actual Cancelled</div>
+                    <small id="legendCancelled">0</small>
+                  </div>
+                  <div class="legend-item">
+                    <div class="left"><span class="swatch" style="background: var(--cyan);"></span>C2P</div>
+                    <small id="legendC2p">0</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Daily Trend</div>
+                <div class="panel-sub">Daily line chart for trend comparison with hover details on every point.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="chart-shell" id="codChartShell">
+                <div class="empty-state" id="codChartEmpty">Run the report to load the chart.</div>
+                <div class="chart-frame is-hidden" id="codChartFrame">
+                  <svg class="chart-svg" id="codChartSvg" viewBox="0 0 960 330" preserveAspectRatio="none" aria-label="Daily trend chart" role="img"></svg>
+                  <div class="chart-tooltip" id="codChartTooltip"></div>
+                </div>
+              </div>
+              <div class="trend-legend" style="margin-top: 12px;">
+                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>Total Confirmed</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Net Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--amber);"></span>RTO</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--red);"></span>Actual Cancelled</span>
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <section id="abcView" class="view-stack is-hidden">
+        <section class="abc-groups">
+          <article class="bucket-card">
+            <div class="bucket-head">
+              <div class="bucket-title">COD</div>
+              <div class="bucket-sub">COD orders matched to the selected ABC tag and date window.</div>
+            </div>
+            <div class="bucket-grid">
+              <div class="bucket-metric">
+                <span>Orders</span>
+                <strong id="abcCodOrders">0</strong>
+                <small id="abcCodTotalValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Cancelled</span>
+                <strong id="abcCodCancelled">0</strong>
+                <small id="abcCodCancelledValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>RTO</span>
+                <strong id="abcCodRto">0</strong>
+                <small id="abcCodRtoValue">0</small>
+                <small id="abcCodRtoPct">RTO %: 0%</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Final COD</span>
+                <strong id="abcCodNetOrders">0</strong>
+                <small id="abcCodNetValue">0</small>
+              </div>
+            </div>
+          </article>
+
+          <article class="bucket-card">
+            <div class="bucket-head">
+              <div class="bucket-title">PREPAID</div>
+              <div class="bucket-sub">Prepaid orders in the same window using the same agent filter.</div>
+            </div>
+            <div class="bucket-grid">
+              <div class="bucket-metric">
+                <span>Orders</span>
+                <strong id="abcPrepaidOrders">0</strong>
+                <small id="abcPrepaidTotalValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Cancelled</span>
+                <strong id="abcPrepaidCancelled">0</strong>
+                <small id="abcPrepaidCancelledValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>RTO</span>
+                <strong id="abcPrepaidRto">0</strong>
+                <small id="abcPrepaidRtoValue">0</small>
+                <small id="abcPrepaidRtoPct">RTO %: 0%</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Final PREPAID</span>
+                <strong id="abcPrepaidNetOrders">0</strong>
+                <small id="abcPrepaidNetValue">0</small>
+              </div>
+            </div>
+          </article>
+
+          <article class="bucket-card">
+            <div class="bucket-head">
+              <div class="bucket-title">TOTAL</div>
+              <div class="bucket-sub">Combined orders, values, and status outcomes across COD and PREPAID.</div>
+            </div>
+            <div class="bucket-grid">
+              <div class="bucket-metric">
+                <span>Orders</span>
+                <strong id="abcTotalOrders">0</strong>
+                <small id="abcTotalValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Cancelled</span>
+                <strong id="abcTotalCancelled">0</strong>
+                <small id="abcTotalCancelledValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>RTO</span>
+                <strong id="abcTotalRto">0</strong>
+                <small id="abcTotalRtoValue">0</small>
+                <small id="abcTotalRtoPct">RTO %: 0%</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Final Total</span>
+                <strong id="abcTotalNetOrders">0</strong>
+                <small id="abcTotalNetValue">0</small>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section class="summary-grid">
+          <article class="panel">
+              <div class="panel-head">
+              <div>
+                <div class="panel-title">Payment Value Trend</div>
+                <div class="panel-sub">Daily line chart for COD, PREPAID, and TOTAL trend comparison.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="chart-shell" id="abcChartShell">
+                <div class="empty-state" id="abcChartEmpty">Run the report to load the ABC trend chart.</div>
+                <div class="chart-frame is-hidden" id="abcChartFrame">
+                  <svg class="chart-svg" id="abcChartSvg" viewBox="0 0 960 330" preserveAspectRatio="none" aria-label="ABC trend chart" role="img"></svg>
+                  <div class="chart-tooltip" id="abcChartTooltip"></div>
+                </div>
+              </div>
+              <div class="trend-legend" style="margin-top: 12px;">
+                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>COD Value</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--teal);"></span>PREPAID Value</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--pink);"></span>Total Orders</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Report Notes</div>
+                <div class="panel-sub">ABC data is grouped by payment method, then sliced by status and value.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="footer-note" id="abcNote">
+                The query derives the agent tag from the selected employee name, matches Shopify order tags, and aggregates counts plus values for COD, PREPAID, and TOTAL.
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <section id="journeyView" class="view-stack is-hidden">
+        <section class="metric-grid journey-metric-grid" id="journeyMetricGrid">
+          <div class="metric-card total">
+            <div class="metric-label">OFD ORDERS</div>
+            <div class="metric-value" id="journeyOfdOrders">0</div>
+            <div class="metric-sub">Orders that first hit OFD inside the selected date range.</div>
+          </div>
+          <div class="metric-card net">
+            <div class="metric-label">DELIVERED</div>
+            <div class="metric-value" id="journeyDeliveredOrders">0</div>
+            <div class="metric-sub" id="journeyDeliveredSub">Share of OFD cohort: 0%</div>
+          </div>
+          <div class="metric-card transfer">
+            <div class="metric-label">NDR</div>
+            <div class="metric-value" id="journeyNdrOrders">0</div>
+            <div class="metric-sub" id="journeyNdrSub">Share of OFD cohort: 0%</div>
+          </div>
+          <div class="metric-card quick">
+            <div class="metric-label">RTO</div>
+            <div class="metric-value" id="journeyRtoOrders">0</div>
+            <div class="metric-sub" id="journeyRtoSub">Share of OFD cohort: 0%</div>
+          </div>
+          <div class="metric-card pickup">
+            <div class="metric-label">CURRENT OFD</div>
+            <div class="metric-value" id="journeyCurrentOfdOrders">0</div>
+            <div class="metric-sub" id="journeyCurrentOfdSub">Still open in OFD cohort: 0%</div>
+          </div>
+          <div class="metric-card percent">
+            <div class="metric-label">OFD TO DELIVERED %</div>
+            <div class="metric-value" id="journeyOfdToDeliveredPct">0.00%</div>
+            <div class="metric-sub" id="journeyOfdToDeliveredSub">0 of 0 OFD orders</div>
+          </div>
+          <div class="metric-card percent">
+            <div class="metric-label">OFD TO NDR %</div>
+            <div class="metric-value" id="journeyOfdToNdrPct">0.00%</div>
+            <div class="metric-sub" id="journeyOfdToNdrSub">0 of 0 OFD orders</div>
+          </div>
+          <div class="metric-card percent">
+            <div class="metric-label">OFD TO RTO %</div>
+            <div class="metric-value" id="journeyOfdToRtoPct">0.00%</div>
+            <div class="metric-sub" id="journeyOfdToRtoSub">0 of 0 OFD orders</div>
+          </div>
+          <div class="metric-card percent">
+            <div class="metric-label">NDR TO RTO %</div>
+            <div class="metric-value" id="journeyNdrToRtoPct">0.00%</div>
+            <div class="metric-sub" id="journeyNdrToRtoSub">0 of 0 NDR orders</div>
+          </div>
+        </section>
+
+        <section class="summary-grid">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">OFD Cohort Trend</div>
+                <div class="panel-sub">Daily OFD cohorts with their final outcomes tracked forward from the OFD event date.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="chart-shell" id="journeyChartShell">
+                <div class="empty-state" id="journeyChartEmpty">Run the report to load the OFD cohort chart.</div>
+                <div class="chart-frame is-hidden" id="journeyChartFrame">
+                  <svg class="chart-svg" id="journeyChartSvg" viewBox="0 0 960 330" preserveAspectRatio="none" aria-label="OFD cohort trend chart" role="img"></svg>
+                  <div class="chart-tooltip" id="journeyChartTooltip"></div>
+                </div>
+              </div>
+              <div class="trend-legend" style="margin-top: 12px;">
+                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>OFD Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Delivered</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--amber);"></span>NDR</span>
+                <span class="legend-pill"><span class="swatch" style="background: #dc2626;"></span>RTO</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">OFD Cohort Rollup</div>
+                <div class="panel-sub">One row per OFD cohort order with the outcome that matters for operations follow-up.</div>
+              </div>
+            </div>
+            <div class="panel-body report-table-wrap">
+              <div class="journey-table-shell">
+                <table class="report-table">
+                  <thead>
+                    <tr>
+                      <th>Order Details</th>
+                      <th class="num">OFD Date</th>
+                      <th class="num">Current Status</th>
+                      <th class="num">Outcome</th>
+                      <th class="num">Delivered</th>
+                      <th class="num">NDR</th>
+                      <th class="num">RTO</th>
+                      <th class="num">Recovery</th>
+                    </tr>
+                  </thead>
+                  <tbody id="journeyTableBody">
+                    <tr><td colspan="8" style="color: var(--muted);">Run the report to load journey data.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="footer-note" id="journeyRowsNote" style="margin-top: 12px;">
+                The table will show the latest cohort rows for the selected range.
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <section id="opsView" class="view-stack is-hidden">
+        <section class="metric-grid ops-metric-grid" id="opsMetricGrid">
+          <div class="metric-card total">
+            <div class="metric-label">ORDERS</div>
+            <div class="metric-value" id="opsOrders">0</div>
+            <div class="metric-sub">All orders created in the selected date range.</div>
+          </div>
+          <div class="metric-card total">
+            <div class="metric-label">NET ORDERS</div>
+            <div class="metric-value" id="opsNetOrders">0</div>
+            <div class="metric-sub">Orders after removing cancelled rows.</div>
+          </div>
+          <div class="metric-card pickup">
+            <div class="metric-label">PUNCHED ORDERS</div>
+            <div class="metric-value" id="opsPunchedOrders">0</div>
+            <div class="metric-sub">Net orders with punch timestamp recorded.</div>
+          </div>
+          <div class="metric-card pickup">
+            <div class="metric-label">ORDERS PICKED UP</div>
+            <div class="metric-value" id="opsOrdersPickedUp">0</div>
+            <div class="metric-sub">Orders picked up within 24 hours of punch time, excluding Sundays from rate impact.</div>
+          </div>
+          <div class="metric-card pickup">
+            <div class="metric-label">48 HRS PICK UP RATE</div>
+            <div class="metric-value" id="opsPickup48hRate">0.00%</div>
+            <div class="metric-sub" id="opsPickup48hSub">Picked-up-within-48H as a share of punched orders, excluding Sundays.</div>
+          </div>
+          <div class="metric-card percent">
+            <div class="metric-label">24 HRS PICK UP RATE</div>
+            <div class="metric-value" id="opsPickup24hRate">0.00%</div>
+            <div class="metric-sub">Picked-up-within-24H as a share of punched orders, excluding Sundays.</div>
+          </div>
+        </section>
+
+        <section class="summary-grid">
+          <article class="panel">
+              <div class="panel-head">
+              <div>
+                <div class="panel-title">OPS Trend</div>
+                <div class="panel-sub">Daily line chart for orders, net orders, punch volume, and 24/48-hour pickup performance.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="chart-shell" id="opsChartShell">
+                <div class="empty-state" id="opsChartEmpty">Run the report to load the OPS trend chart.</div>
+                <div class="chart-frame is-hidden" id="opsChartFrame">
+                  <svg class="chart-svg" id="opsChartSvg" viewBox="0 0 960 330" preserveAspectRatio="none" aria-label="OPS trend chart" role="img"></svg>
+                  <div class="chart-tooltip" id="opsChartTooltip"></div>
+                </div>
+              </div>
+              <div class="trend-legend" style="margin-top: 12px;">
+                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Net Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: #f59e0b;"></span>Punched Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--teal);"></span>Orders Picked Up</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Daily Breakdown</div>
+                <div class="panel-sub">Date-wise punch activity with counts and 24/48-hour pickup performance.</div>
+              </div>
+            </div>
+            <div class="panel-body report-table-wrap">
+              <div class="ops-table-shell">
+                <table class="report-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th class="num">Orders</th>
+                      <th class="num">Net Orders</th>
+                      <th class="num">Punched Orders</th>
+                      <th class="num">Orders Picked Up</th>
+                      <th class="num">Orders Picked Up 48 Hours</th>
+                      <th class="num">24 Hours Pick Up Rate</th>
+                      <th class="num">48 Hours Pick Up Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody id="opsTableBody">
+                    <tr><td colspan="8" style="color: var(--muted);">Run the report to load daily OPS data.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <section id="productivityView" class="view-stack is-hidden">
+        <section class="panel">
+          <div class="panel-head">
+          <div>
+              <div class="panel-title">Team Performance Dashboard</div>
+              <div class="panel-sub">Drag people into teams and the report updates for that team.</div>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" id="tpPrintBtn">Print / PDF</button>
+              <button type="button" class="btn btn-ghost" id="tpRefreshBtn">Refresh</button>
+            </div>
+          </div>
+          <div class="panel-body productivity-shell">
+            <div class="productivity-print-header" aria-hidden="true">
+              <div class="productivity-print-title">Team Performance Dashboard</div>
+              <div class="productivity-print-meta">
+                <span id="tpPrintRange">Range: -</span>
+                <span id="tpPrintRefresh">Refreshed: -</span>
+                <span id="tpPrintStatus">Status: -</span>
+              </div>
+            </div>
+
+            <!-- Date range controls -->
+            <div class="productivity-status-bar">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <div class="segmented" id="tpRangeButtons" role="tablist" aria-label="Team Performance date range">
+                  <button type="button" data-tp-range="today" class="active">Today</button>
+                  <button type="button" data-tp-range="yesterday">Yesterday</button>
+                  <button type="button" data-tp-range="custom">Custom</button>
+                </div>
+              </div>
+              <div id="tpCustomDates" style="display:none;gap:10px;flex-wrap:wrap;align-items:center;">
+                <label style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">From</label>
+                <input type="date" id="tpStartDate" class="filter-input" style="width:148px;">
+                <label style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">To</label>
+                <input type="date" id="tpEndDate" class="filter-input" style="width:148px;">
+                <button type="button" class="btn btn-ghost" id="tpApplyBtn" style="min-height:36px;padding:0 18px;">Load</button>
+              </div>
+              <div class="productivity-status" id="tpStatus">Select a date range and click Load.</div>
+            </div>
+
+            <div class="productivity-board">
+              <section class="productivity-team-grid" id="tpTeamGrid" aria-label="Team stacks"></section>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section id="tpPrintReport" class="productivity-print-report" aria-hidden="true"></section>
+
+      <div class="footer-note" id="dataNote">
+        Report values are derived from the underlying operational tables for the active view. If no rows match the selected window or agent, the dashboard stays stable and shows zeros.
+      </div>
+    </section>
+  </main>
+
+<script src="./js/premium-ux.js?v=20261218"></script>
+  <script src="./js/helpers.js?v=20260909"></script>
+  <script>
+    const REPORT_CONFIG = {
+      cod: {
+        title: "COD Team Report",
+        subtitle: "Operational KPI view for COD-tagged orders, filtered by date and agent.",
+        prefix: "COD_",
+        endpoint: "/api/reports/cod-team",
+        heroTagLabel: "Tag",
+        heroSource: "Source: Shopify tags + Master Orders",
+        emptyMessage: "Run the report to load the chart.",
+        filtersSubtitle: "Select the reporting window and the COD agent whose configured tags should be used for the match.",
+        sidebarHint: "COD matches the configured COD report tags."
+      },
+      abc: {
+        title: "ABC Team Report",
+        subtitle: "Agent-wise COD and PREPAID value breakdown with cancellation and RTO totals.",
+        prefix: "ABC_",
+        endpoint: "/api/reports/abc-team",
+        heroTagLabel: "Tag",
+        heroSource: "Source: Shopify tags + Master Orders",
+        emptyMessage: "Run the report to load the ABC trend chart.",
+        filtersSubtitle: "Select the reporting window and the ABC agent whose configured tags should be used for the match.",
+        sidebarHint: "ABC matches the configured ABC report tags."
+      },
+      ops: {
+        title: "OPS Report",
+        subtitle: "Date-wise OPS volume and pickup efficiency derived from master_orders.",
+        prefix: "punched_by_name",
+        endpoint: "/api/reports/ops-team",
+        heroTagLabel: "Filter",
+        heroSource: "Source: master_orders order dates, punch timestamps, and pickup timing",
+        emptyMessage: "Run the report to load the OPS trend chart.",
+        filtersSubtitle: "Select the reporting window and optional OPS agent filter.",
+        sidebarHint: "OPS matches the punched_by_name field in master_orders."
+      },
+      journey: {
+        title: "OFD / NDR / RTO Report",
+        subtitle: "OFD cohort dashboard that tracks each order from the OFD event to its final outcome.",
+        prefix: "All OFD Cohort Orders",
+        endpoint: "/api/reports/ofd-ndr-rto",
+        heroTagLabel: "Cohort",
+        heroSource: "Source: order_journey_logs OFD events + downstream journey states",
+        emptyMessage: "Run the report to load the OFD cohort chart.",
+        filtersSubtitle: "Select the reporting window and the OFD agent whose cohort should be tracked.",
+        sidebarHint: "The view counts orders that first hit OFD in the selected range."
+      },
+      productivity: {
+        title: "Team Performance Dashboard",
+        subtitle: "Drag people into teams and view the team report for the selected date or date range.",
+        prefix: "TEAM",
+        endpoint: "/api/team-performance/dashboard",
+        heroTagLabel: "Range",
+        heroSource: "Source: team assignments + operational tables",
+        emptyMessage: "Select a date range and click Load.",
+        filtersSubtitle: "Use the Team Performance date pickers below.",
+        sidebarHint: "Single date allows edits. Date ranges are read-only."
+      },
+    };
+
+    const state = {
+      view: getViewFromUrl(),
+      range: "today",
+      fromDate: "",
+      toDate: "",
+      agent: "ALL",
+      report: null,
+      agentsLoaded: false,
+      agents: [],
+      codCancelledBreakdownOpen: false,
+      tpStartDate: "",
+      tpEndDate: "",
+      tpReport: null,
+      tpLoading: false,
+      tpMutating: false,
+      tpLastRefresh: "",
+      tpDragAgentId: null,
+      tpDragAgentName: "",
+      tpDragSourceTeam: null,
+      tpDragAssignmentId: null
+    };
+
+    const el = {
+      heroTitle: document.getElementById("heroTitle"),
+      heroSubtitle: document.getElementById("heroSubtitle"),
+      heroRange: document.getElementById("heroRange"),
+      heroAgent: document.getElementById("heroAgent"),
+      heroTag: document.getElementById("heroTag"),
+      heroSource: document.getElementById("heroSource"),
+      lastRefresh: document.getElementById("lastRefresh"),
+      windowDays: document.getElementById("windowDays"),
+      queryState: document.getElementById("queryState"),
+      filtersSubtitle: document.getElementById("filtersSubtitle"),
+      filtersPanel: document.getElementById("filtersPanel"),
+      filterHint: document.getElementById("filterHint"),
+      sidebarHint: document.getElementById("sidebarHint"),
+      rangeButtons: document.getElementById("rangeButtons"),
+      customDates: document.getElementById("customDates"),
+      fromDateInput: document.getElementById("fromDate"),
+      toDateInput: document.getElementById("toDate"),
+      agentSelect: document.getElementById("agentSelect"),
+      applyBtn: document.getElementById("applyBtn"),
+      refreshBtn: document.getElementById("refreshBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      codView: document.getElementById("codView"),
+      abcView: document.getElementById("abcView"),
+      journeyView: document.getElementById("journeyView"),
+      codChartShell: document.getElementById("codChartShell"),
+      codChartEmpty: document.getElementById("codChartEmpty"),
+      codChartFrame: document.getElementById("codChartFrame"),
+      codChartSvg: document.getElementById("codChartSvg"),
+      codChartTooltip: document.getElementById("codChartTooltip"),
+      codCancelledBreakdownPanel: document.getElementById("codCancelledBreakdownPanel"),
+      codCancelledBreakdownToggle: document.querySelector("[data-cod-breakdown-toggle]"),
+      codBreakdownOfferNotApplied: document.getElementById("codBreakdownOfferNotApplied"),
+      codBreakdownClientAskedToCancel: document.getElementById("codBreakdownClientAskedToCancel"),
+      codBreakdownProductColourChange: document.getElementById("codBreakdownProductColourChange"),
+      abcChartShell: document.getElementById("abcChartShell"),
+      abcChartEmpty: document.getElementById("abcChartEmpty"),
+      abcChartFrame: document.getElementById("abcChartFrame"),
+      abcChartSvg: document.getElementById("abcChartSvg"),
+      abcChartTooltip: document.getElementById("abcChartTooltip"),
+      opsView: document.getElementById("opsView"),
+      opsChartShell: document.getElementById("opsChartShell"),
+      opsChartEmpty: document.getElementById("opsChartEmpty"),
+      opsChartFrame: document.getElementById("opsChartFrame"),
+      opsChartSvg: document.getElementById("opsChartSvg"),
+      opsChartTooltip: document.getElementById("opsChartTooltip"),
+      opsTableBody: document.getElementById("opsTableBody"),
+      opsPickup48hRate: document.getElementById("opsPickup48hRate"),
+      opsPickup48hSub: document.getElementById("opsPickup48hSub"),
+      journeyChartShell: document.getElementById("journeyChartShell"),
+      journeyChartEmpty: document.getElementById("journeyChartEmpty"),
+      journeyChartFrame: document.getElementById("journeyChartFrame"),
+      journeyChartSvg: document.getElementById("journeyChartSvg"),
+      journeyChartTooltip: document.getElementById("journeyChartTooltip"),
+      journeyTableBody: document.getElementById("journeyTableBody"),
+      journeyRowsNote: document.getElementById("journeyRowsNote"),
+      journeyOfdToDeliveredPct: document.getElementById("journeyOfdToDeliveredPct"),
+      journeyOfdToDeliveredSub: document.getElementById("journeyOfdToDeliveredSub"),
+      journeyOfdToNdrPct: document.getElementById("journeyOfdToNdrPct"),
+      journeyOfdToNdrSub: document.getElementById("journeyOfdToNdrSub"),
+      journeyOfdToRtoPct: document.getElementById("journeyOfdToRtoPct"),
+      journeyOfdToRtoSub: document.getElementById("journeyOfdToRtoSub"),
+      journeyNdrToRtoPct: document.getElementById("journeyNdrToRtoPct"),
+      journeyNdrToRtoSub: document.getElementById("journeyNdrToRtoSub"),
+      productivityView: document.getElementById("productivityView"),
+      tpStatus: document.getElementById("tpStatus"),
+      tpStartDate: document.getElementById("tpStartDate"),
+      tpEndDate: document.getElementById("tpEndDate"),
+      tpApplyBtn: document.getElementById("tpApplyBtn"),
+      tpPrintBtn: document.getElementById("tpPrintBtn"),
+      tpRefreshBtn: document.getElementById("tpRefreshBtn"),
+      tpRangeButtons: document.getElementById("tpRangeButtons"),
+      tpCustomDates: document.getElementById("tpCustomDates"),
+      tpAgentPool: document.getElementById("tpAgentPool"),
+      tpPoolCount: document.getElementById("tpPoolCount"),
+      tpTeamGrid: document.getElementById("tpTeamGrid"),
+      tpEditNote: document.getElementById("tpEditNote"),
+      tpPrintRange: document.getElementById("tpPrintRange"),
+      tpPrintRefresh: document.getElementById("tpPrintRefresh"),
+      tpPrintStatus: document.getElementById("tpPrintStatus"),
+      tpPrintReport: document.getElementById("tpPrintReport")
+    };
+    const escapeHtml = window.WorkspaceUtils.escapeHtml;
+
+    function getViewFromUrl() {
+      const view = new URLSearchParams(window.location.search).get("view");
+      if (view === "abc" || view === "ops" || view === "journey" || view === "productivity") return view;
+      return "cod";
+    }
+
+    function getIstDateKey(date = new Date()) {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(date);
+      const value = type => parts.find(part => part.type === type)?.value || "";
+      return `${value("year")}-${value("month")}-${value("day")}`;
+    }
+
+    function shiftIstDate(dateKey, deltaDays) {
+      const [year, month, day] = dateKey.split("-").map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      date.setUTCDate(date.getUTCDate() + deltaDays);
+      return getIstDateKey(date);
+    }
+
+    function formatLocalStamp() {
+      return new Intl.DateTimeFormat("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "medium",
+        timeZone: "Asia/Kolkata"
+      }).format(new Date());
+    }
+
+    function formatNumber(value) {
+      const num = Number(value || 0);
+      return num.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    }
+
+    function formatCount(value) {
+      return Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+    }
+
+    function formatDateLabel(dateKey) {
+      const date = new Date(`${dateKey}T00:00:00Z`);
+      if (Number.isNaN(date.getTime())) return String(dateKey || "");
+      return new Intl.DateTimeFormat("en-IN", {
+        day: "2-digit",
+        month: "short"
+      }).format(date);
+    }
+
+    function countInclusiveDays(fromDate, toDate) {
+      if (!fromDate || !toDate) return 0;
+      const start = new Date(`${fromDate}T00:00:00Z`);
+      const end = new Date(`${toDate}T00:00:00Z`);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 0;
+      return Math.max(Math.round((end - start) / 86400000) + 1, 0);
+    }
+
+    // ── Team Performance helpers ──────────────────────────────────────────────
+
+    const TP_TEAM_DEFS = [
+      { code: "DISPATCH_OPS", label: "DISPATCH OPS" },
+      { code: "OFD_NDR_RTO",  label: "OFD / NDR / RTO" },
+      { code: "ABC",          label: "ABC" },
+      { code: "CS",           label: "CS & COD", mergeCodes: ["CS", "COD"] }
+    ];
+
+    function getTpTeamAgents(def, report = state.tpReport) {
+      const teams = report?.teams || [];
+      const codes = def.mergeCodes || [def.code];
+      const seen = new Set();
+      const agents = [];
+      for (const code of codes) {
+        const team = teams.find(item => item.team_code === code);
+        for (const agent of (team?.agents || [])) {
+          const agentId = String(agent.agent_user_id);
+          if (seen.has(agentId)) continue;
+          seen.add(agentId);
+          agents.push(agent);
+        }
+      }
+      return agents;
+    }
+
+    function escapeAttr(value) {
+      return String(value ?? "").replace(/"/g, "&quot;");
+    }
+
+    function setTpStatus(msg) {
+      if (el.tpStatus) el.tpStatus.textContent = msg;
+      syncTpPrintHeader();
+    }
+
+    function syncTpPrintHeader() {
+      const start = state.tpStartDate || "";
+      const end = state.tpEndDate || "";
+      const rangeLabel = start && end
+        ? (start === end ? start : `${start} to ${end}`)
+        : "-";
+      if (el.tpPrintRange) el.tpPrintRange.textContent = `Range: ${rangeLabel}`;
+      if (el.tpPrintRefresh) el.tpPrintRefresh.textContent = `Refreshed: ${state.tpLastRefresh || el.lastRefresh?.textContent || "-"}`;
+      if (el.tpPrintStatus) el.tpPrintStatus.textContent = `Status: ${el.tpStatus?.textContent || "-"}`;
+    }
+
+    function formatDuration(totalSeconds) {
+      const value = Number(totalSeconds || 0);
+      const hours = Math.max(0, Math.floor(value / 3600));
+      const minutes = Math.max(0, Math.floor((value % 3600) / 60));
+      return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+    }
+
+    function tpIsEditMode() {
+      return state.tpStartDate && state.tpEndDate && state.tpStartDate === state.tpEndDate;
+    }
+
+    function getTpTeamLabel(teamCode) {
+      return (TP_TEAM_DEFS.find(def => def.code === teamCode) || {}).label || teamCode;
+    }
+
+    function getTpAssignmentsByAgent(report = state.tpReport) {
+      const assignments = new Map();
+      for (const team of (report?.teams || [])) {
+        for (const agent of (team.agents || [])) {
+          assignments.set(String(agent.agent_user_id), {
+            teamCode: team.team_code,
+            teamName: team.team_name || getTpTeamLabel(team.team_code),
+            assignmentId: agent.assignment_id || null
+          });
+        }
+      }
+      return assignments;
+    }
+
+    function formatTpFrtMinutes(value) {
+      if (value === null || value === undefined || value === "") return "--";
+      return `${Math.max(0, Math.round(Number(value) / 60))}`;
+    }
+
+    function formatTpMoney(value) {
+      if (value === null || value === undefined || value === "") return "--";
+      return Number(value).toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function buildTpStackOptions(teamCode, assignmentsByAgent, mergeCodes = null) {
+      const options = ['<option value="">Choose agent</option>'];
+      const bucket = mergeCodes || [teamCode];
+      for (const agent of (state.agents || [])) {
+        const assigned = assignmentsByAgent.get(String(agent.id));
+        const disabled = assigned && bucket.includes(assigned.teamCode);
+        const suffix = assigned
+          ? bucket.includes(assigned.teamCode)
+            ? " (already in this stack)"
+            : ` (in ${assigned.teamName})`
+          : "";
+        options.push(
+          `<option value="${escapeAttr(agent.id)}"${disabled ? " disabled" : ""}>${escapeHtml(agent.name)}${escapeHtml(suffix)}</option>`
+        );
+      }
+      return options.join("");
+    }
+
+    function buildTpPrintCellValue(value, formatter = null) {
+      return formatter ? formatter(value) : formatTpMetric(value);
+    }
+
+    function buildTpPrintTable(teamCode, teamData) {
+      const config = getTpDeckTableConfig(teamCode);
+      const agents = Array.isArray(teamData?.agents) ? teamData.agents : [];
+      const rows = agents.length ? agents : [];
+      const isOfdTeam = teamCode === "OFD_NDR_RTO" && state.tpReport?.ofd_summary;
+      const ofdSummary = state.tpReport?.ofd_summary || null;
+      const blockClass = teamCode === "OFD_NDR_RTO" || teamCode === "CS" ? "team-report-block is-wide" : "team-report-block";
+      const bodyRows = [];
+
+      if (isOfdTeam && ofdSummary) {
+        const teamRowSpan = Math.max(rows.length, 1);
+        rows.forEach((agent, idx) => {
+          const metrics = agent.metrics || {};
+          const outboundCells = config.groups.flatMap(group => group.columns).map(column => {
+            const value = column.formatter
+              ? column.formatter(metrics[column.key])
+              : formatTpMetric(metrics[column.key]);
+            return `<td class="${column.className || ""}">${escapeHtml(value)}</td>`;
+          }).join("");
+          const productiveCells = (config.singles || [])
+            .filter(column => column.key === "productive_seconds")
+            .map(column => {
+              const value = column.formatter
+                ? column.formatter(metrics[column.key])
+                : formatTpMetric(metrics[column.key]);
+              return `<td class="${column.className || ""}">${escapeHtml(value)}</td>`;
+            }).join("");
+
+          const summaryCells = idx === 0
+            ? [
+                { key: "ofd_to_delivered_pct", formatter: formatTpPercent },
+                { key: "ofd_to_ndr_pct", formatter: formatTpPercent },
+                { key: "ofd_to_rto_pct", formatter: formatTpPercent },
+                { key: "ofd_pending_pct", formatter: formatTpPercent }
+              ].map(metric => `<td class="team-value" rowspan="${teamRowSpan}">${escapeHtml(buildTpPrintCellValue(ofdSummary[metric.key], metric.formatter))}</td>`).join("")
+            : "";
+
+          bodyRows.push(`
+            <tr>
+              <td class="agent">${escapeHtml(agent.agent_name)}</td>
+              ${outboundCells}
+              ${productiveCells}
+              ${summaryCells}
+            </tr>
+          `);
+        });
+
+        if (!rows.length) {
+          bodyRows.push(`
+            <tr>
+              <td class="agent">Team total</td>
+              <td class="team-value">--</td>
+              <td class="team-value">--</td>
+              <td class="team-value">--</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(0, formatDuration))}</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_delivered_pct, formatTpPercent))}</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_ndr_pct, formatTpPercent))}</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_rto_pct, formatTpPercent))}</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_pending_pct, formatTpPercent))}</td>
+            </tr>
+          `);
+        }
+      } else {
+        rows.forEach(agent => {
+          const metrics = agent.metrics || {};
+          const outboundCells = config.groups.flatMap(group => group.columns).map(column => {
+            const value = column.formatter
+              ? column.formatter(metrics[column.key])
+              : formatTpMetric(metrics[column.key]);
+            return `<td class="${column.className || ""}">${escapeHtml(value)}</td>`;
+          }).join("");
+          const singleCells = (config.singles || []).map(column => {
+            const value = column.formatter
+              ? column.formatter(metrics[column.key])
+              : formatTpMetric(metrics[column.key]);
+            return `<td class="${column.className || ""}">${escapeHtml(value)}</td>`;
+          }).join("");
+          bodyRows.push(`
+            <tr>
+              <td class="agent">${escapeHtml(agent.agent_name)}</td>
+              ${outboundCells}
+              ${singleCells}
+            </tr>
+          `);
+        });
+      }
+
+      const headerCells = teamCode === "OFD_NDR_RTO"
+        ? `
+          <tr>
+            <th rowspan="2">Agent Name</th>
+            <th colspan="3">Outbound</th>
+            <th colspan="1">Productivity</th>
+            <th colspan="4">Outcome</th>
+          </tr>
+          <tr>
+            <th>Total</th>
+            <th>Answered</th>
+            <th>Unanswered</th>
+            <th>Total Productive Hours</th>
+            <th>OFD to Delivered %</th>
+            <th>OFD to NDR %</th>
+            <th>OFD to RTO %</th>
+            <th>OFD Pending %</th>
+          </tr>
+        `
+        : config.groups.length
+          ? `
+            <tr>
+              <th rowspan="2">Agent Name</th>
+              ${config.groups.map(group => `<th colspan="${group.columns.length}">${escapeHtml(group.label)}</th>`).join("")}
+              ${config.singles.length ? config.singles.map(column => `<th rowspan="2">${escapeHtml(column.label)}</th>`).join("") : ""}
+            </tr>
+            <tr>
+              ${config.groups.flatMap(group => group.columns).map(column => `<th>${escapeHtml(column.label)}</th>`).join("")}
+            </tr>
+          `
+          : `
+            <tr>
+              <th>Agent Name</th>
+              ${config.singles.map(column => `<th>${escapeHtml(column.label)}</th>`).join("")}
+            </tr>
+          `;
+
+      return `
+        <section class="${blockClass}">
+          <div class="team-header">${escapeHtml(getTpTeamLabel(teamCode))}</div>
+          <div class="team-body">
+            <table>
+              <thead>${headerCells}</thead>
+              <tbody>${bodyRows.join("")}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
+      const opsBaseInput = document.getElementById(incentiveFieldKey("ops_ndr_per_agent_base"));
+      if (opsBaseInput?.parentElement?.firstElementChild) {
+        opsBaseInput.parentElement.firstElementChild.textContent = "Quarterly pool (₹)";
+      }
+      const opsFieldset = opsBaseInput?.closest("fieldset");
+      const opsHint = opsFieldset?.querySelector(".hint");
+      if (opsHint) {
+        opsHint.textContent = "The actual RTO% for the month selects the target band and payout factor. The quarterly pool is divided by 3 for the month, then split equally among the OPS + NDR/RTO agents assigned that month.";
+      }
+    }
+
+    function buildTpPrintReport() {
+      const report = state.tpReport;
+      if (!report) return "";
+      const start = state.tpStartDate || report.start_date || "";
+      const end = state.tpEndDate || report.end_date || "";
+      const dateLabel = start && end
+        ? (start === end ? start : `${start} to ${end}`)
+        : (start || end || "");
+      const heading = dateLabel
+        ? `Team Performance Report — ${dateLabel}`
+        : "Team Performance Report";
+      return `
+        <div class="productivity-print-titlebar">
+          <h1>${escapeHtml(heading)}</h1>
+        </div>
+        ${TP_TEAM_DEFS.map(def => buildTpPrintTable(def.code, { agents: getTpTeamAgents(def, report), totals: {} })).join("")}
+      `;
+    }
+
+    function formatTpMetric(value, formatter = null) {
+      if (formatter) return formatter(value);
+      if (value === null || value === undefined || value === "") return "0";
+      return formatCount(value);
+    }
+
+    function formatTpPercent(value) {
+      if (value === null || value === undefined || value === "") return "--";
+      return `${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 })}%`;
+    }
+
+    function formatTpRating(value) {
+      if (value === null || value === undefined || value === "") return "--";
+      return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    }
+
+    function formatTpSummaryMetric(value, formatter = null) {
+      if (formatter) return formatter(value);
+      return formatTpMetric(value);
+    }
+
+    function getTpColumnWidthClass(column) {
+      const extraWideKeys = new Set([
+        "talk_time_seconds",
+        "productive_seconds",
+        "average_rating",
+        "ofd_to_delivered_pct",
+        "ofd_to_ndr_pct",
+        "ofd_to_rto_pct",
+        "ofd_pending_pct",
+        "ndr_to_rto_pct",
+        "ops_orders_picked_up",
+        "cod_confirmed",
+        "cod_c2p",
+        "abc_total_order_value"
+      ]);
+      const wideKeys = new Set([
+        "avg_frt_seconds",
+        "ops_punched_orders",
+        "ops_pickup_24h_pct",
+        "ops_pickup_48h_pct",
+        "abc_total_orders",
+        "abc_cod_orders",
+        "abc_prepaid_orders"
+      ]);
+      if (extraWideKeys.has(column.key)) return "metric xwide";
+      if (wideKeys.has(column.key)) return "metric wide";
+      return "metric";
+    }
+
+    function getTpDeckTableConfig(teamCode) {
+      const inboundGroup = {
+        label: "Inbound",
+        columns: [
+          { key: "inbound_total", label: "Total", className: "num" },
+          { key: "inbound_answered", label: "Answered", className: "num" },
+          { key: "inbound_abandoned", label: "Abandoned", className: "num" }
+        ]
+      };
+      const outboundGroup = {
+        label: "Outbound",
+        columns: [
+          { key: "outbound_total", label: "Total", className: "num" },
+          { key: "outbound_answered", label: "Answered", className: "num" },
+          { key: "outbound_not_answered", label: "Unanswered", className: "num" }
+        ]
+      };
+      const callGroups = [
+        inboundGroup,
+        outboundGroup
+      ];
+      const inboundGroupCsOnly = {
+        label: "Inbound",
+        columns: [
+          { key: "inbound_answered", label: "Answered", className: "num" },
+          { key: "inbound_abandoned", label: "Abandoned", className: "num" }
+        ]
+      };
+      const outboundGroupCsOnly = {
+        label: "Outbound",
+        columns: [
+          { key: "outbound_answered", label: "Answered", className: "num" },
+          { key: "outbound_not_answered", label: "Unanswered", className: "num" }
+        ]
+      };
+      const callGroupsCsOnly = [inboundGroupCsOnly, outboundGroupCsOnly];
+      const outboundOnlyGroups = [
+        outboundGroup
+      ];
+
+      const configs = {
+        CS: {
+          groups: callGroupsCsOnly,
+          singles: [
+            { key: "cod_confirmed", label: "COD Confirmed", className: "num" },
+            { key: "cod_c2p", label: "COD Converted To Prepaid", className: "num" },
+            { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration },
+            { key: "kwik_assigned", label: "Assigned", className: "num" },
+            { key: "kwik_resolved", label: "Resolved", className: "num" },
+            { key: "avg_frt_seconds", label: "FRT (MIN)", className: "num", formatter: formatTpFrtMinutes },
+            { key: "average_rating", label: "CSAT", className: "num", formatter: formatTpRating },
+            { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
+          ]
+        },
+        ABC: {
+          groups: outboundOnlyGroups,
+          singles: [
+            { key: "abc_total_orders", label: "Total Orders", className: "num" },
+            { key: "abc_cod_orders", label: "COD Orders", className: "num" },
+            { key: "abc_prepaid_orders", label: "Prepaid Orders", className: "num" },
+            { key: "abc_total_order_value", label: "Total Order Value", className: "num", formatter: formatTpMoney },
+            { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration },
+            { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
+          ]
+        },
+        OFD_NDR_RTO: {
+          groups: outboundOnlyGroups,
+          teamSummary: {
+            metrics: [
+              { key: "ofd_to_delivered_pct", label: "OFD to Delivered %", formatter: formatTpPercent },
+              { key: "ofd_to_ndr_pct", label: "OFD to NDR %", formatter: formatTpPercent },
+              { key: "ofd_to_rto_pct", label: "OFD to RTO %", formatter: formatTpPercent },
+              { key: "ofd_pending_pct", label: "OFD Pending %", formatter: formatTpPercent }
+            ]
+          },
+          singles: [
+            { key: "ofd_to_delivered_pct", label: "OFD to Delivered %", className: "num", formatter: formatTpPercent },
+            { key: "ofd_to_ndr_pct", label: "OFD to NDR %", className: "num", formatter: formatTpPercent },
+            { key: "ofd_to_rto_pct", label: "OFD to RTO %", className: "num", formatter: formatTpPercent },
+            { key: "ofd_pending_pct", label: "OFD Pending %", className: "num", formatter: formatTpPercent },
+            { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
+          ]
+        },
+        DISPATCH_OPS: {
+          groups: [],
+          singles: [
+            { key: "ops_net_orders", label: "Net Orders", className: "num" },
+            { key: "ops_punched_orders", label: "Punched Orders", className: "num" },
+            { key: "ops_orders_picked_up", label: "Order Picked Up", className: "num" },
+            { key: "ops_pickup_24h_pct", label: "24 Hours Pick Up", className: "num", formatter: formatTpPercent },
+            { key: "ops_pickup_48h_pct", label: "48 Hours Pick Up", className: "num", formatter: formatTpPercent },
+            { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
+          ]
+        }
+      };
+
+      return configs[teamCode] || { groups: callGroups, singles: [] };
+    }
+
+    function renderTpPool() {
+      if (!el.tpAgentPool) return;
+      const agents = state.agents || [];
+      if (el.tpPoolCount) el.tpPoolCount.textContent = String(agents.length);
+      const assignmentsByAgent = getTpAssignmentsByAgent();
+      el.tpAgentPool.innerHTML = agents.length
+        ? agents.map(agent => {
+            const assigned = assignmentsByAgent.get(String(agent.id));
+            const assignedText = assigned ? `Assigned to ${assigned.teamName}` : "Available";
+            return `
+              <div class="productivity-chip agent" title="${escapeAttr(agent.name)}">
+                <span>${escapeHtml(agent.name)}</span>
+                <small>${escapeHtml(assignedText)}</small>
+              </div>
+            `;
+          }).join("")
+        : `<div class="productivity-empty">No active employees found.</div>`;
+
+      if (el.tpEditNote) el.tpEditNote.style.display = tpIsEditMode() ? "" : "none";
+    }
+
+    function buildTpMetricsTable(teamCode, agents) {
+      if (!agents || agents.length === 0) {
+        return `<div class="productivity-team-empty">No agents assigned.</div>`;
+      }
+
+      const editable = tpIsEditMode();
+      const config = getTpDeckTableConfig(teamCode);
+      const groupedColumns = config.groups.flatMap(group => group.columns);
+      const singleColumns = config.singles || [];
+      const allColumns = [...groupedColumns, ...singleColumns];
+      const teamSummary = teamCode === "OFD_NDR_RTO" ? (state.tpReport?.ofd_summary || null) : null;
+      const isMergedOutcomeDeck = Boolean(teamSummary && config.teamSummary && teamCode === "OFD_NDR_RTO");
+      const mergedOutcomeCount = Math.max(agents.length, 1);
+      const colgroup = [
+        '<col class="agent">'
+      ];
+
+      allColumns.forEach(column => {
+        colgroup.push(`<col class="${getTpColumnWidthClass(column)}">`);
+      });
+
+      if (editable) {
+        colgroup.push('<col class="action">');
+      }
+
+      const rows = agents.map(agent => {
+        const metrics = agent.metrics || {};
+        const assignmentId = agent.assignment_id || "";
+        const removeCell = editable && assignmentId
+          ? `<td class="action"><button type="button" class="btn btn-ghost" data-tp-remove="${escapeAttr(assignmentId)}" style="min-width:32px;min-height:28px;padding:0 8px;" title="Remove agent">x</button></td>`
+          : (editable ? `<td class="action"></td>` : "");
+        const baseCells = groupedColumns.map(column => {
+          const value = column.formatter
+            ? column.formatter(metrics[column.key])
+            : formatTpMetric(metrics[column.key]);
+          return `<td class="${column.className || ""}">${value}</td>`;
+        }).join("");
+        const productiveCells = isMergedOutcomeDeck
+          ? singleColumns.filter(column => column.key === "productive_seconds").map(column => {
+              const value = column.formatter
+                ? column.formatter(metrics[column.key])
+                : formatTpMetric(metrics[column.key]);
+              return `<td class="${column.className || ""}">${value}</td>`;
+            }).join("")
+          : "";
+        const mergedSummaryCells = isMergedOutcomeDeck && config.teamSummary && teamSummary && agent === agents[0]
+          ? config.teamSummary.metrics.map(metric => {
+              const value = formatTpSummaryMetric(teamSummary[metric.key], metric.formatter);
+              return `<td class="num tp-merged-summary-cell" rowspan="${mergedOutcomeCount}">${escapeHtml(value)}</td>`;
+            }).join("")
+          : "";
+        return `
+          <tr>
+            <td class="agent"><strong>${escapeHtml(agent.agent_name)}</strong></td>
+            ${baseCells}
+            ${isMergedOutcomeDeck ? productiveCells + mergedSummaryCells : singleColumns.map(column => {
+              const value = column.formatter
+                ? column.formatter(metrics[column.key])
+                : formatTpMetric(metrics[column.key]);
+              return `<td class="${column.className || ""}">${value}</td>`;
+            }).join("")}
+            ${removeCell}
+          </tr>
+        `;
+      }).join("");
+
+      const hasGroups = config.groups.length > 0;
+      const productiveColumn = singleColumns.find(column => column.key === "productive_seconds") || null;
+      const outcomeColumns = isMergedOutcomeDeck && config.teamSummary
+        ? config.teamSummary.metrics
+        : [];
+      const topHeaderCells = isMergedOutcomeDeck
+          ? [
+              '<th rowspan="2" class="agent">Agent Name</th>',
+              ...config.groups.map(group => `<th class="group" colspan="${group.columns.length}">${escapeHtml(group.label)}</th>`),
+              productiveColumn ? '<th colspan="1" class="group">Productivity</th>' : "",
+              outcomeColumns.length ? `<th class="group" colspan="${outcomeColumns.length}">Outcome</th>` : "",
+              ...(editable ? ['<th rowspan="2" class="action"></th>'] : [])
+            ].filter(Boolean).join("")
+        : hasGroups
+          ? [
+              '<th rowspan="2" class="agent">Agent Name</th>',
+              ...config.groups.map(group => `<th class="group" colspan="${group.columns.length}">${escapeHtml(group.label)}</th>`),
+              ...singleColumns.map(column => `<th rowspan="2" class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`),
+              ...(editable ? ['<th rowspan="2" class="action"></th>'] : [])
+            ].join("")
+          : [
+              '<th class="agent">Agent Name</th>',
+              ...singleColumns.map(column => `<th class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`),
+              ...(editable ? ['<th class="action"></th>'] : [])
+            ].join("");
+
+      const secondHeaderRow = isMergedOutcomeDeck
+        ? `<tr>
+            ${config.groups.flatMap(group => group.columns).map(column => `<th class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`).join("")}
+            ${productiveColumn ? `<th class="${productiveColumn.className || ""} ${getTpColumnWidthClass(productiveColumn)}">${escapeHtml(productiveColumn.label)}</th>` : ""}
+            ${outcomeColumns.map(metric => `<th class="num ${getTpColumnWidthClass({ key: metric.key })}">${escapeHtml(metric.label)}</th>`).join("")}
+          </tr>`
+        : hasGroups
+          ? `<tr>${config.groups.flatMap(group => group.columns).map(column => `<th class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`).join("")}</tr>`
+          : "";
+
+      return `
+        <div class="productivity-team-table-wrap">
+          <table class="report-table productivity-team-table">
+            <colgroup>${colgroup.join("")}</colgroup>
+            <thead>
+              <tr>${topHeaderCells}</tr>
+              ${secondHeaderRow}
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function setTpTeamControlsDisabled(disabled) {
+      if (!el.tpTeamGrid) return;
+      el.tpTeamGrid.querySelectorAll("[data-tp-stack-add], [data-tp-remove], [data-tp-stack-select]").forEach(node => {
+        node.disabled = Boolean(disabled);
+      });
+    }
+
+    function renderTpTeams() {
+      if (!el.tpTeamGrid) return;
+      const report = state.tpReport;
+      const editable = tpIsEditMode();
+      const assignmentsByAgent = getTpAssignmentsByAgent(report);
+      el.tpTeamGrid.innerHTML = TP_TEAM_DEFS.map(def => {
+        const teamAgents = getTpTeamAgents(def, report);
+        const teamCount = teamAgents.length;
+        return `
+          <article class="productivity-team" data-tp-team="${escapeAttr(def.code)}"
+            style="display:flex;flex-direction:column;">
+            <div class="productivity-team-top">
+              <div class="productivity-team-title">
+                <span>${escapeHtml(def.label)}</span>
+                <span class="productivity-team-count">${teamCount}</span>
+              </div>
+              <div class="productivity-team-meta">
+                <span>${teamCount} agents</span>
+                <span>${editable ? "Editable" : "Read only"}</span>
+              </div>
+            </div>
+            <div class="productivity-team-body" style="flex:1;">
+              ${editable ? `
+                <div class="productivity-team-controls">
+                  <label class="field-group" style="gap:6px;">
+                    <span class="field-label" style="margin:0;">Add Agent</span>
+                    <select class="filter-input productivity-team-select" data-tp-stack-select="${escapeAttr(def.code)}">
+                      ${buildTpStackOptions(def.code, assignmentsByAgent, def.mergeCodes)}
+                    </select>
+                  </label>
+                  <button type="button" class="btn btn-ghost" data-tp-stack-add="${escapeAttr(def.code)}">Add</button>
+                </div>` : ""}
+              ${buildTpMetricsTable(def.code, teamAgents)}
+            </div>
+          </article>`;
+      }).join("");
+
+      if (editable) {
+        el.tpTeamGrid.querySelectorAll("[data-tp-stack-add]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            if (state.tpMutating || state.tpLoading) return;
+            const teamCode = btn.dataset.tpStackAdd;
+            const select = el.tpTeamGrid.querySelector(`[data-tp-stack-select="${teamCode}"]`);
+            const agentId = select?.value || "";
+            if (!agentId) {
+              PremiumUX.toast("Choose an agent first.", "warning");
+              return;
+            }
+            await tpAssignAgent(agentId, teamCode, btn);
+          });
+        });
+
+        el.tpTeamGrid.querySelectorAll("[data-tp-remove]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            if (state.tpMutating || state.tpLoading) return;
+            const assignmentId = btn.dataset.tpRemove;
+            tpRemoveAssignment(assignmentId);
+          });
+        });
+      }
+
+      setTpTeamControlsDisabled(state.tpMutating || state.tpLoading);
+    }
+
+    async function tpAssignAgent(agentUserId, teamCode, buttonEl = null) {
+      if (!state.tpStartDate || !tpIsEditMode() || state.tpMutating) return;
+      if (!agentUserId) return;
+
+      const agent = (state.agents || []).find(item => String(item.id) === String(agentUserId));
+      const teamDef = TP_TEAM_DEFS.find(def => def.code === teamCode);
+      const teamAgents = teamDef
+        ? getTpTeamAgents(teamDef, state.tpReport)
+        : ((state.tpReport?.teams || []).find(t => t.team_code === teamCode)?.agents || []);
+      const agentName = agent?.name || "Agent";
+      if (teamAgents.some(a => String(a.agent_user_id) === String(agentUserId))) {
+        PremiumUX.toast(`${agentName} is already in ${teamCode}`, "warning");
+        return;
+      }
+
+      const nextPositionIndex = teamAgents.length
+        ? Math.max(0, ...teamAgents.map(agentItem => Number(agentItem.position_index || 0))) + 1
+        : 1;
+
+      try {
+        state.tpMutating = true;
+        setTpTeamControlsDisabled(true);
+        PremiumUX.setButtonLoading(buttonEl, true, "Adding...");
+        const res = await apiFetch("/api/team-performance/assignments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            assignment_date: state.tpStartDate,
+            agent_user_id: agentUserId,
+            team_code: teamCode,
+            position_index: nextPositionIndex
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          PremiumUX.toast(data.error || "Failed to assign agent", "error");
+          return;
+        }
+        await tpLoadDashboard(true);
+      } catch (err) {
+        PremiumUX.toast(err.message || "Failed to assign agent", "error");
+        await tpLoadDashboard(true);
+      } finally {
+        state.tpMutating = false;
+        PremiumUX.setButtonLoading(buttonEl, false);
+        setTpTeamControlsDisabled(false);
+      }
+    }
+
+    async function tpMoveAgent(agentUserId, agentName, sourceTeam, targetTeam, assignmentId) {
+      if (!state.tpStartDate || !tpIsEditMode() || !sourceTeam || !targetTeam || sourceTeam === targetTeam) return;
+      if (!assignmentId) {
+        PremiumUX.toast("Move failed: missing source assignment id", "error");
+        return;
+      }
+      const agent = (state.agents || []).find(item => String(item.id) === String(agentUserId));
+      await tpAssignAgent(agent?.id || agentUserId, targetTeam);
+    }
+
+    async function tpRemoveAssignment(assignmentId) {
+      if (!assignmentId || !tpIsEditMode() || state.tpMutating) return;
+      try {
+        state.tpMutating = true;
+        setTpTeamControlsDisabled(true);
+        const res = await apiFetch(`/api/team-performance/assignments/${assignmentId}`, { method: "DELETE" });
+        const data = await res.json();
+        if (!res.ok) {
+          PremiumUX.toast(data.error || "Failed to remove assignment", "error");
+          await tpLoadDashboard(true);
+          return;
+        }
+        await tpLoadDashboard(true);
+      } catch (err) {
+        PremiumUX.toast(err.message || "Failed to remove assignment", "error");
+        await tpLoadDashboard(true);
+      } finally {
+        state.tpMutating = false;
+        setTpTeamControlsDisabled(false);
+      }
+    }
+
+    async function tpLoadDashboard(forceFresh = false) {
+      const start = state.tpStartDate;
+      const end   = state.tpEndDate;
+      if (!start || !end) { setTpStatus("Select a date range and click Load."); return; }
+      if (state.tpLoading) return;
+      state.tpLoading = true;
+      setTpStatus("Loading...");
+      setTpTeamControlsDisabled(true);
+      PremiumUX.setButtonLoading(el.tpApplyBtn, true, "Loading...");
+      try {
+        // Load agents if not already
+        if (!state.agentsLoaded) await loadAgents();
+
+        const query = new URLSearchParams({
+          start_date: start,
+          end_date: end
+        });
+        if (forceFresh) {
+          query.set("refresh", "1");
+          query.set("_ts", String(Date.now()));
+        }
+
+        const res = await apiFetch(`/api/team-performance/dashboard?${query.toString()}`);
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || "Failed to load dashboard");
+
+        const report = data.report;
+
+        state.tpReport = report;
+        state.agents = (report.active_users || state.agents || []).map(u => ({
+          id: u.id,
+          name: u.name,
+          isActive: true
+        }));
+        state.agentsLoaded = true;
+        state.tpLastRefresh = formatLocalStamp();
+        renderAgentOptions();
+        renderTpPool();
+        renderTpTeams();
+        syncTpPrintHeader();
+        const days = start === end ? `1 day (${start})` : `${start} -> ${end}`;
+        setTpStatus(`Loaded: ${days}${tpIsEditMode() ? " - Add/remove enabled" : " - Read-only range"}`);
+      } catch (err) {
+        setTpStatus(`Error: ${err.message}`);
+        PremiumUX.toast(err.message || "Failed to load team performance", "error");
+      } finally {
+        state.tpLoading = false;
+        PremiumUX.setButtonLoading(el.tpApplyBtn, false);
+        setTpTeamControlsDisabled(state.tpMutating);
+      }
+    }
+
+    function initTpDatePickers() {
+      const today = getIstDateKey();
+      state.tpStartDate = today;
+      state.tpEndDate   = today;
+      if (el.tpStartDate) el.tpStartDate.value = today;
+      if (el.tpEndDate)   el.tpEndDate.value   = today;
+      if (el.tpRangeButtons) {
+        [...el.tpRangeButtons.querySelectorAll("button")].forEach(b =>
+          b.classList.toggle("active", b.dataset.tpRange === "today")
+        );
+      }
+    }
+
+    async function handleTpPrint() {
+      if (!state.tpReport) {
+        PremiumUX.toast("Load the report before printing.", "warning");
+        return;
+      }
+      if (el.tpPrintReport) {
+        el.tpPrintReport.innerHTML = buildTpPrintReport();
+      }
+      document.body.classList.add("print-productivity");
+      syncTpPrintHeader();
+      await new Promise(requestAnimationFrame);
+      window.print();
+    }
+
+    function bindTpControls() {
+      if (el.tpApplyBtn) {
+        el.tpApplyBtn.addEventListener("click", () => {
+          state.tpStartDate = el.tpStartDate?.value || "";
+          state.tpEndDate   = el.tpEndDate?.value   || "";
+          tpLoadDashboard();
+        });
+      }
+      if (el.tpRefreshBtn) {
+        el.tpRefreshBtn.addEventListener("click", () => tpLoadDashboard());
+      }
+      if (el.tpPrintBtn) {
+        el.tpPrintBtn.addEventListener("click", () => handleTpPrint());
+      }
+      if (el.tpRangeButtons) {
+        el.tpRangeButtons.addEventListener("click", event => {
+          const button = event.target.closest("button[data-tp-range]");
+          if (!button) return;
+          const range = button.dataset.tpRange;
+          [...el.tpRangeButtons.querySelectorAll("button")].forEach(b =>
+            b.classList.toggle("active", b.dataset.tpRange === range)
+          );
+          if (el.tpCustomDates) {
+            el.tpCustomDates.style.display = range === "custom" ? "flex" : "none";
+          }
+          const today = getIstDateKey();
+          if (range === "today") {
+            state.tpStartDate = today;
+            state.tpEndDate = today;
+            if (el.tpStartDate) el.tpStartDate.value = today;
+            if (el.tpEndDate) el.tpEndDate.value = today;
+            tpLoadDashboard();
+          } else if (range === "yesterday") {
+            const yesterday = shiftIstDate(today, -1);
+            state.tpStartDate = yesterday;
+            state.tpEndDate = yesterday;
+            if (el.tpStartDate) el.tpStartDate.value = yesterday;
+            if (el.tpEndDate) el.tpEndDate.value = yesterday;
+            tpLoadDashboard();
+          }
+        });
+        [el.tpStartDate, el.tpEndDate].forEach(inp => {
+          if (!inp) return;
+          inp.addEventListener("change", () => {
+            [...el.tpRangeButtons.querySelectorAll("button")].forEach(b =>
+              b.classList.toggle("active", b.dataset.tpRange === "custom")
+            );
+            if (el.tpCustomDates) {
+              el.tpCustomDates.style.display = "flex";
+            }
+          });
+        });
+      }
+    }
+
+    function setActiveView(view) {
+      state.view = view === "abc" ? "abc" : (view === "ops" ? "ops" : (view === "journey" ? "journey" : (view === "productivity" ? "productivity" : "cod")));
+      const cfg = REPORT_CONFIG[state.view];
+      document.title = cfg.title;
+      el.heroTitle.textContent = cfg.title;
+      el.heroSubtitle.textContent = cfg.subtitle;
+      el.heroSource.textContent = cfg.heroSource;
+      el.filtersSubtitle.textContent = cfg.filtersSubtitle;
+      el.sidebarHint.textContent = cfg.sidebarHint;
+      document.querySelectorAll("[data-report-link]").forEach(link => {
+        link.classList.toggle("active", link.dataset.reportLink === state.view);
+        link.href = `/report.html?view=${link.dataset.reportLink}`;
+      });
+      el.codView.classList.toggle("is-hidden", state.view !== "cod");
+      el.abcView.classList.toggle("is-hidden", state.view !== "abc");
+      el.journeyView.classList.toggle("is-hidden", state.view !== "journey");
+      el.opsView.classList.toggle("is-hidden", state.view !== "ops");
+      el.productivityView.classList.toggle("is-hidden", state.view !== "productivity");
+      document.getElementById("filtersPanel")?.classList.toggle("is-hidden", state.view === "productivity");
+      if (state.agentsLoaded) renderAgentOptions();
+      syncLabels();
+    }
+
+    function syncLabels() {
+      const cfg = REPORT_CONFIG[state.view];
+      const rangeLabel = state.range === "custom"
+        ? `${state.fromDate || "-"} to ${state.toDate || "-"}`
+        : state.range.charAt(0).toUpperCase() + state.range.slice(1);
+      el.heroRange.textContent = `Range: ${rangeLabel}`;
+      const agentLabel = el.agentSelect.options[el.agentSelect.selectedIndex]?.textContent || "All Agents";
+      el.heroAgent.textContent = `Agent: ${agentLabel}`;
+      const selectedTag = state.view === "productivity"
+        ? cfg.prefix
+        : (state.report?.selectedAgent?.tag || state.report?.selectedAgent?.name || cfg.prefix);
+      el.heroTag.textContent = `${cfg.heroTagLabel}: ${selectedTag || "-"}`;
+      const windowLabel = state.range === "custom"
+        ? `${countInclusiveDays(state.fromDate, state.toDate)} days`
+        : "1 day";
+      el.windowDays.textContent = windowLabel;
+      el.filterHint.textContent = `Range ${state.range}${state.range === "custom" ? ` (${state.fromDate} to ${state.toDate})` : ""} is calculated in IST.`;
+    }
+
+    function setRange(range, syncInputs = true) {
+      state.range = range;
+      [...el.rangeButtons.querySelectorAll("button")].forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.range === range);
+      });
+      el.customDates.classList.toggle("visible", range === "custom");
+
+      if (syncInputs) {
+        const today = getIstDateKey();
+        if (range === "today") {
+          state.fromDate = today;
+          state.toDate = today;
+        } else if (range === "yesterday") {
+          const yesterday = shiftIstDate(today, -1);
+          state.fromDate = yesterday;
+          state.toDate = yesterday;
+        } else {
+          if (!state.fromDate) state.fromDate = today;
+          if (!state.toDate) state.toDate = today;
+        }
+        el.fromDateInput.value = state.fromDate;
+        el.toDateInput.value = state.toDate;
+      }
+
+      syncLabels();
+    }
+
+    function buildQuery(refresh = false) {
+      const params = new URLSearchParams();
+      params.set("range", state.range);
+      if (state.range === "custom") {
+        params.set("from", state.fromDate);
+        params.set("to", state.toDate);
+      }
+      params.set("agent", state.agent);
+      if (refresh) params.set("refresh", "1");
+      return `${REPORT_CONFIG[state.view].endpoint}?${params.toString()}`;
+    }
+
+    function getVisibleAgents() {
+      return state.agents || [];
+    }
+
+    function renderAgentOptions() {
+      const previousValue = el.agentSelect.value || "ALL";
+      el.agentSelect.innerHTML = '<option value="ALL">All Agents</option>';
+      const agents = getVisibleAgents();
+      agents.forEach(agent => {
+        const option = document.createElement("option");
+        option.value = agent.id;
+        option.textContent = agent.name;
+        el.agentSelect.appendChild(option);
+      });
+      const stillVisible = previousValue === "ALL" || agents.some(agent => String(agent.id) === String(previousValue));
+      el.agentSelect.value = stillVisible ? previousValue : "ALL";
+      state.agent = el.agentSelect.value || "ALL";
+      syncLabels();
+    }
+
+    async function loadAgents() {
+      if (state.agentsLoaded) {
+        renderAgentOptions();
+        return;
+      }
+      const res = await apiFetch("/api/reports/agents");
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to load agents");
+
+      state.agents = (data.agents || [])
+        .filter(agent => agent && agent.name)
+        .map(agent => ({ id: agent.id, name: agent.name, isActive: true }));
+      state.agentsLoaded = true;
+      renderAgentOptions();
+    }
+
+    function setTooltipPosition(node, x, y, container) {
+      if (!node) return;
+      const pad = 14;
+      const rect = container ? container.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+      const localX = x - rect.left;
+      const localY = y - rect.top;
+      const maxX = Math.max(rect.width - pad - 320, pad);
+      const maxY = Math.max(rect.height - pad - 180, pad);
+      node.style.left = `${Math.max(pad, Math.min(localX + 14, maxX))}px`;
+      node.style.top = `${Math.max(pad, Math.min(localY + 14, maxY))}px`;
+    }
+
+    function showTooltip(node, html, x, y, container) {
+      if (!node) return;
+      node.innerHTML = html;
+      node.classList.add("visible");
+      setTooltipPosition(node, x, y, container);
+    }
+
+    function hideTooltip(node) {
+      if (!node) return;
+      node.classList.remove("visible");
+    }
+
+    function renderLineChart(target, rows, series, tooltipBuilder, emptyMessage) {
+      if (!Array.isArray(rows) || rows.length === 0) {
+        target.empty.textContent = emptyMessage;
+        target.empty.classList.remove("is-hidden");
+        target.frame.classList.add("is-hidden");
+        target.svg.innerHTML = "";
+        hideTooltip(target.tooltip);
+        return;
+      }
+
+      const width = 960;
+      const height = 330;
+      const margin = { top: 20, right: 20, bottom: 48, left: 58 };
+      const plotW = width - margin.left - margin.right;
+      const plotH = height - margin.top - margin.bottom;
+      const maxValue = Math.max(1, ...rows.flatMap(row => series.map(s => Number(row[s.key] || 0))));
+      const step = plotW / Math.max(rows.length - 1, 1);
+      const ticks = [0, 0.25, 0.5, 0.75, 1].map(ratio => ({
+        value: Math.round(maxValue * ratio),
+        y: margin.top + plotH - (plotH * ratio)
+      }));
+
+      const visibleLabels = new Set(
+        rows.map((_, index) => index).filter(index => index === 0 || index === rows.length - 1 || index % Math.ceil(rows.length / 6) === 0)
+      );
+
+      const points = series.map(s => ({
+        ...s,
+        rows: rows.map((row, index) => {
+          const value = Math.max(0, Number(row[s.key] || 0));
+          const x = margin.left + (step * index);
+          const y = margin.top + plotH - ((value / maxValue) * plotH);
+          return { row, index, value, x, y };
+        })
+      }));
+
+      const pathD = pts => pts.length
+        ? pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" ")
+        : "";
+
+      target.empty.classList.add("is-hidden");
+      target.frame.classList.remove("is-hidden");
+      hideTooltip(target.tooltip);
+      target.svg.innerHTML = `
+        ${ticks.map(tick => `
+          <g>
+            <line x1="${margin.left}" y1="${tick.y.toFixed(2)}" x2="${width - margin.right}" y2="${tick.y.toFixed(2)}" stroke="rgba(148,163,184,0.24)" stroke-dasharray="4 4"></line>
+            <text x="${margin.left - 10}" y="${(tick.y + 4).toFixed(2)}" text-anchor="end" font-size="11" fill="#64748b">${formatNumber(tick.value)}</text>
+          </g>
+        `).join("")}
+        ${points.map(s => `
+          <path d="${pathD(s.rows)}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+          ${s.rows.map(pt => `
+            <circle class="chart-dot" cx="${pt.x.toFixed(2)}" cy="${pt.y.toFixed(2)}" r="4.2" fill="${s.color}" stroke="#fff" stroke-width="2"></circle>
+          `).join("")}
+        `).join("")}
+        ${rows.map((row, index) => visibleLabels.has(index)
+          ? `<text x="${(margin.left + (step * index)).toFixed(2)}" y="${height - 18}" text-anchor="middle" font-size="11" fill="#64748b">${formatDateLabel(row.date)}</text>`
+          : "").join("")}
+        ${rows.map((row, index) => `
+          <rect data-row-index="${index}" x="${(margin.left + (step * index) - 14).toFixed(2)}" y="${margin.top.toFixed(2)}" width="28" height="${plotH.toFixed(2)}" fill="transparent" pointer-events="all" tabindex="0"></rect>
+        `).join("")}
+        <line x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}" stroke="rgba(15,23,42,0.25)" stroke-width="1.2"></line>
+      `;
+
+      const hitRects = target.svg.querySelectorAll("[data-row-index]");
+      hitRects.forEach(hit => {
+        const index = Number(hit.dataset.rowIndex);
+        const row = rows[index];
+        const payload = tooltipBuilder(row, index);
+        const enter = event => {
+          showTooltip(target.tooltip, payload, event.clientX, event.clientY, target.frame);
+        };
+        const move = event => setTooltipPosition(target.tooltip, event.clientX, event.clientY, target.frame);
+        const leave = () => {
+          hideTooltip(target.tooltip);
+        };
+        hit.addEventListener("mouseenter", enter);
+        hit.addEventListener("mousemove", move);
+        hit.addEventListener("mouseleave", leave);
+        hit.addEventListener("focus", enter);
+        hit.addEventListener("blur", leave);
+      });
+    }
+
+    function renderCodChart(rows) {
+      renderLineChart(
+        {
+          empty: el.codChartEmpty,
+          frame: el.codChartFrame,
+          svg: el.codChartSvg,
+          tooltip: el.codChartTooltip,
+          hover: el.codChartHover
+        },
+        rows,
+        [
+          { key: "totalCodConfirmed", color: "#2563eb", label: "Total Confirmed" },
+          { key: "netDelivered", color: "#16a34a", label: "Net Orders" },
+          { key: "rto", color: "#d97706", label: "RTO" },
+          { key: "cancelled", color: "#dc2626", label: "Actual Cancelled" }
+        ],
+        row => `
+          <strong>${formatDateLabel(row.date)}</strong>
+          Total confirmed: ${formatCount(row.totalCodConfirmed)}<br>
+          Net orders: ${formatCount(row.netDelivered)}<br>
+          RTO: ${formatCount(row.rto)}<br>
+          Actual cancelled: ${formatCount(row.cancelled)}<br>
+          C2P: ${formatCount(row.c2p)}
+        `,
+        REPORT_CONFIG.cod.emptyMessage
+      );
+    }
+
+    function renderAbcChart(rows) {
+      renderLineChart(
+        {
+          empty: el.abcChartEmpty,
+          frame: el.abcChartFrame,
+          svg: el.abcChartSvg,
+          tooltip: el.abcChartTooltip,
+          hover: el.abcChartHover
+        },
+        rows,
+        [
+          { key: "codOrders", color: "#2563eb", label: "COD Orders" },
+          { key: "prepaidOrders", color: "#14b8a6", label: "PREPAID Orders" },
+          { key: "totalOrders", color: "#db2777", label: "Total Orders" }
+        ],
+        row => `
+          <strong>${formatDateLabel(row.date)}</strong>
+          COD orders: ${formatCount(row.codOrders)}<br>
+          PREPAID orders: ${formatCount(row.prepaidOrders)}<br>
+          Total orders: ${formatCount(row.totalOrders)}<br>
+          COD value: ${formatNumber(row.codTotalValue)}<br>
+          PREPAID value: ${formatNumber(row.prepaidTotalValue)}<br>
+          Net total value: ${formatNumber(row.totalNetValue)}
+        `,
+        REPORT_CONFIG.abc.emptyMessage
+      );
+    }
+
+    function renderOpsSummary(summary) {
+      document.getElementById("opsOrders").textContent = formatCount(summary.orders);
+      document.getElementById("opsNetOrders").textContent = formatCount(summary.netOrders);
+      document.getElementById("opsPunchedOrders").textContent = formatCount(summary.punchedOrders);
+      document.getElementById("opsOrdersPickedUp").textContent = formatCount(summary.ordersPickedUp);
+      el.opsPickup48hRate.textContent = `${Number(summary.pickup48hRate || 0).toFixed(2)}%`;
+      el.opsPickup48hSub.textContent = `Picked up within 48 hours: ${formatCount(summary.ordersPickedUp48h)} orders`;
+      document.getElementById("opsPickup24hRate").textContent = `${Number(summary.pickup24hRate || 0).toFixed(2)}%`;
+    }
+
+    function renderOpsTable(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) {
+        el.opsTableBody.innerHTML = `<tr><td colspan="8" style="color: var(--muted);">No OPS data matched the selected filters.</td></tr>`;
+        return;
+      }
+      el.opsTableBody.innerHTML = rows.map(row => `
+        <tr>
+          <td>${formatDateLabel(row.date)}</td>
+          <td class="num">${formatCount(row.orders)}</td>
+          <td class="num">${formatCount(row.netOrders)}</td>
+          <td class="num">${formatCount(row.punchedOrders)}</td>
+          <td class="num">${formatCount(row.ordersPickedUp)}</td>
+          <td class="num">${formatCount(row.ordersPickedUp48h)}</td>
+          <td class="num">${Number(row.pickup24hRate || 0).toFixed(2)}%</td>
+          <td class="num">${Number(row.pickup48hRate || 0).toFixed(2)}%</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderOpsChart(rows) {
+      renderLineChart(
+        {
+          empty: el.opsChartEmpty,
+          frame: el.opsChartFrame,
+          svg: el.opsChartSvg,
+          tooltip: el.opsChartTooltip
+        },
+        rows,
+        [
+          { key: "orders", color: "#2563eb", label: "Orders" },
+          { key: "netOrders", color: "#16a34a", label: "Net Orders" },
+          { key: "punchedOrders", color: "#f59e0b", label: "Punched Orders" },
+          { key: "ordersPickedUp", color: "#14b8a6", label: "Orders Picked Up" }
+        ],
+        row => `
+          <strong>${formatDateLabel(row.date)}</strong>
+          Orders: ${formatCount(row.orders)}<br>
+          Cancelled: ${formatCount(row.cancelledOrders)}<br>
+          Net orders: ${formatCount(row.netOrders)}<br>
+          Punched orders: ${formatCount(row.punchedOrders)}<br>
+          Orders picked up: ${formatCount(row.ordersPickedUp)}<br>
+          Orders picked up 48h: ${formatCount(row.ordersPickedUp48h)}<br>
+          48h pickup rate: ${Number(row.pickup48hRate || 0).toFixed(2)}%<br>
+          24h pickup rate: ${Number(row.pickup24hRate || 0).toFixed(2)}%
+        `,
+        REPORT_CONFIG.ops.emptyMessage
+      );
+    }
+
+    function renderJourneySummary(summary) {
+      const ofd = Number(summary.ofdOrders || 0);
+      const delivered = Number(summary.deliveredOrders || 0);
+      const ndr = Number(summary.ndrOrders || 0);
+      const rto = Number(summary.rtoOrders || 0);
+      const currentOfd = Number(summary.currentOfdOrders || 0);
+      const ofdToDelivered = Number(summary.deliveredOrders || 0);
+      const ofdToNdr = Number(summary.ofdToNdrOrders || 0);
+      const ofdToRto = Number(summary.ofdToRtoOrders || 0);
+      const ndrBase = Number(summary.ndrBaseOrders || 0);
+      const ndrToRto = Number(summary.ndrToRtoOrders || 0);
+
+      document.getElementById("journeyOfdOrders").textContent = formatCount(ofd);
+      document.getElementById("journeyDeliveredOrders").textContent = formatCount(delivered);
+      document.getElementById("journeyNdrOrders").textContent = formatCount(ndr);
+      document.getElementById("journeyRtoOrders").textContent = formatCount(rto);
+      document.getElementById("journeyCurrentOfdOrders").textContent = formatCount(currentOfd);
+      document.getElementById("journeyDeliveredSub").textContent = `Share of OFD cohort: ${Number(summary.ofdDeliveredPct || 0).toFixed(2)}%`;
+      document.getElementById("journeyNdrSub").textContent = `Share of OFD cohort: ${Number(summary.ndrOutcomePct || 0).toFixed(2)}%`;
+      document.getElementById("journeyRtoSub").textContent = `Share of OFD cohort: ${Number(summary.rtoOutcomePct || 0).toFixed(2)}%`;
+      document.getElementById("journeyCurrentOfdSub").textContent = `Still open in OFD cohort: ${Number(summary.currentOfdPct || 0).toFixed(2)}%`;
+      el.journeyOfdToDeliveredPct.textContent = `${Number(summary.ofdDeliveredPct || 0).toFixed(2)}%`;
+      el.journeyOfdToDeliveredSub.textContent = `${formatCount(ofdToDelivered)} of ${formatCount(ofd)} OFD orders`;
+      el.journeyOfdToNdrPct.textContent = `${Number(summary.ofdToNdrPct || 0).toFixed(2)}%`;
+      el.journeyOfdToNdrSub.textContent = `${formatCount(ofdToNdr)} of ${formatCount(ofd)} OFD orders`;
+      el.journeyOfdToRtoPct.textContent = `${Number(summary.ofdToRtoPct || 0).toFixed(2)}%`;
+      el.journeyOfdToRtoSub.textContent = `${formatCount(ofdToRto)} of ${formatCount(ofd)} OFD orders`;
+      el.journeyNdrToRtoPct.textContent = `${Number(summary.ndrToRtoPct || 0).toFixed(2)}%`;
+      el.journeyNdrToRtoSub.textContent = `${formatCount(ndrToRto)} of ${formatCount(ndrBase)} NDR orders`;
+    }
+
+    function renderJourneyTable(report) {
+      const rows = Array.isArray(report?.rows) ? report.rows : [];
+      const totalRows = Number((report?.totalRows ?? report?.summary?.totalRows ?? rows.length) || 0);
+      const rowsLimited = Boolean(report?.rowsLimited ?? report?.summary?.rowsLimited);
+      const yesFlag = value => value ? '<span class="journey-flag">Yes</span>' : "";
+      if (!Array.isArray(rows) || rows.length === 0) {
+        el.journeyTableBody.innerHTML = `<tr><td colspan="8" style="color: var(--muted);">No OFD cohort data matched the selected filters.</td></tr>`;
+        el.journeyRowsNote.textContent = "No OFD cohort rows matched the selected range.";
+        return;
+      }
+      if (rowsLimited) {
+        el.journeyRowsNote.textContent = `Showing latest ${formatCount(rows.length)} of ${formatCount(totalRows)} OFD cohort rows.`;
+      } else {
+        el.journeyRowsNote.textContent = `Showing ${formatCount(rows.length)} OFD cohort rows for the selected range.`;
+      }
+      el.journeyTableBody.innerHTML = rows.map(row => `
+        <tr>
+          <td class="journey-details">
+            <strong>${escapeHtml(row.orderId || row.orderIdClean || "-")}</strong>
+            <small>OFD: ${formatDateLabel(row.ofdDate || row.orderDate)}${row.customerName ? ` - ${escapeHtml(row.customerName)}` : ""}</small>
+            ${row.ofdAgentName ? `<small>Agent: ${escapeHtml(row.ofdAgentName)}</small>` : ""}
+            ${row.awb ? `<small>AWB: ${escapeHtml(row.awb)}</small>` : ""}
+          </td>
+          <td>${formatDateLabel(row.ofdDate || row.orderDate)}</td>
+          <td>${escapeHtml(row.currentStatus || "-")}</td>
+          <td>${escapeHtml(row.outcome || "-")}</td>
+          <td class="num">${yesFlag(row.delivered)}</td>
+          <td class="num">${yesFlag(row.ndr)}</td>
+          <td class="num">${yesFlag(row.rto)}</td>
+          <td class="num">${yesFlag(row.rtoRecovery)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderJourneyChart(rows) {
+      renderLineChart(
+        {
+          empty: el.journeyChartEmpty,
+          frame: el.journeyChartFrame,
+          svg: el.journeyChartSvg,
+          tooltip: el.journeyChartTooltip
+        },
+        rows,
+        [
+          { key: "ofdOrders", color: "#2563eb", label: "OFD Orders" },
+          { key: "deliveredOrders", color: "#16a34a", label: "Delivered" },
+          { key: "ndrOrders", color: "#d97706", label: "NDR" },
+          { key: "rtoOrders", color: "#dc2626", label: "RTO" },
+          { key: "currentOfdOrders", color: "#0891b2", label: "Current OFD" }
+        ],
+        row => `
+          <strong>${formatDateLabel(row.date)}</strong>
+          OFD orders: ${formatCount(row.ofdOrders)}<br>
+          OFD -> Delivered: ${formatCount(row.deliveredOrders)} (${Number(row.ofdDeliveredPct || 0).toFixed(2)}%)<br>
+          OFD -> NDR: ${formatCount(row.ofdToNdrOrders)} (${Number(row.ofdToNdrPct || 0).toFixed(2)}%)<br>
+          OFD -> RTO: ${formatCount(row.ofdToRtoOrders)} (${Number(row.ofdToRtoPct || 0).toFixed(2)}%)<br>
+          Current OFD: ${formatCount(row.currentOfdOrders || 0)} (${Number(row.currentOfdPct || 0).toFixed(2)}%)<br>
+          NDR -> RTO: ${formatCount(row.ndrToRtoOrders || 0)} (${Number(row.ndrToRtoPct || 0).toFixed(2)}%)
+        `,
+        REPORT_CONFIG.journey.emptyMessage
+      );
+    }
+
+    function syncCodCancelledBreakdownPanel() {
+      const open = state.codCancelledBreakdownOpen && state.view === "cod";
+      el.codCancelledBreakdownPanel.classList.toggle("is-hidden", !open);
+      el.codCancelledBreakdownToggle.classList.toggle("is-open", open);
+      el.codCancelledBreakdownToggle.setAttribute("aria-expanded", String(open));
+    }
+
+    function renderCodSummary(summary) {
+      const total = Number(summary.totalCodConfirmed || 0);
+      const rto = Number(summary.rto || 0);
+      const cancelled = Number(summary.cancelled || 0);
+      const netOrders = Number(summary.netDelivered || 0);
+      const deliveredOrOpen = Math.max(total - cancelled - rto, 0);
+      const c2p = Number(summary.c2p || 0);
+      const rtoPct = Number(summary.rtoPct || 0);
+      const offerNotApplied = Number(summary.cancelledOfferNotApplied || 0);
+      const clientAskedToCancel = Number(summary.cancelledClientAskedToCancel || 0);
+      const productColourChange = Number(summary.cancelledProductColourChange || 0);
+
+      document.getElementById("totalCodConfirmed").textContent = formatCount(total);
+      document.getElementById("totalRto").textContent = formatCount(rto);
+      document.getElementById("totalCancelled").textContent = formatCount(cancelled);
+      document.getElementById("netDelivered").textContent = formatCount(netOrders);
+      document.getElementById("rtoPct").textContent = `${rtoPct.toFixed(2)}%`;
+      document.getElementById("totalC2p").textContent = formatCount(c2p);
+      document.getElementById("donutValue").textContent = formatCount(total);
+      document.getElementById("legendDelivered").textContent = formatCount(deliveredOrOpen);
+      document.getElementById("legendRto").textContent = formatCount(rto);
+      document.getElementById("legendCancelled").textContent = formatCount(cancelled);
+      document.getElementById("legendC2p").textContent = formatCount(c2p);
+      el.codBreakdownOfferNotApplied.textContent = formatCount(offerNotApplied);
+      el.codBreakdownClientAskedToCancel.textContent = formatCount(clientAskedToCancel);
+      el.codBreakdownProductColourChange.textContent = formatCount(productColourChange);
+
+      const deliveredRatio = total > 0 ? Math.max(deliveredOrOpen / total, 0) : 0;
+      const rtoRatio = total > 0 ? Math.max(rto / total, 0) : 0;
+      document.getElementById("donutChart").style.background = `conic-gradient(var(--green) 0 ${deliveredRatio * 100}%, var(--amber) ${deliveredRatio * 100}% ${(deliveredRatio + rtoRatio) * 100}%, var(--red) ${(deliveredRatio + rtoRatio) * 100}% 100%)`;
+      syncCodCancelledBreakdownPanel();
+    }
+
+    function renderAbcSummary(summary) {
+      const setMoney = (id, value) => { document.getElementById(id).textContent = formatNumber(value); };
+      const setCount = (id, value) => { document.getElementById(id).textContent = formatCount(value); };
+
+      setCount("abcCodOrders", summary.codOrders);
+      setMoney("abcCodTotalValue", summary.codTotalValue);
+      setCount("abcCodCancelled", summary.codCancelled);
+      setMoney("abcCodCancelledValue", summary.codCancelledValue);
+      setCount("abcCodRto", summary.codRto);
+      setMoney("abcCodRtoValue", summary.codRtoValue);
+      document.getElementById("abcCodRtoPct").textContent = `RTO %: ${Number(summary.codRtoPct || 0).toFixed(2)}%`;
+      setCount("abcCodNetOrders", summary.codNetOrders);
+      setMoney("abcCodNetValue", summary.codNetValue);
+
+      setCount("abcPrepaidOrders", summary.prepaidOrders);
+      setMoney("abcPrepaidTotalValue", summary.prepaidTotalValue);
+      setCount("abcPrepaidCancelled", summary.prepaidCancelled);
+      setMoney("abcPrepaidCancelledValue", summary.prepaidCancelledValue);
+      setCount("abcPrepaidRto", summary.prepaidRto);
+      setMoney("abcPrepaidRtoValue", summary.prepaidRtoValue);
+      document.getElementById("abcPrepaidRtoPct").textContent = `RTO %: ${Number(summary.prepaidRtoPct || 0).toFixed(2)}%`;
+      setCount("abcPrepaidNetOrders", summary.prepaidNetOrders);
+      setMoney("abcPrepaidNetValue", summary.prepaidNetValue);
+
+      setCount("abcTotalOrders", summary.totalOrders);
+      setMoney("abcTotalValue", summary.totalValue);
+      setCount("abcTotalCancelled", summary.totalCancelled);
+      setMoney("abcTotalCancelledValue", summary.totalCancelledValue);
+      setCount("abcTotalRto", summary.totalRto);
+      setMoney("abcTotalRtoValue", summary.totalRtoValue);
+      document.getElementById("abcTotalRtoPct").textContent = `RTO %: ${Number(summary.totalRtoPct || 0).toFixed(2)}%`;
+      setCount("abcTotalNetOrders", summary.totalNetOrders);
+      setMoney("abcTotalNetValue", summary.totalNetValue);
+    }
+
+    function renderReport(report) {
+      const summary = report?.summary || {};
+      const selectedAgent = report?.selectedAgent || {};
+      const dailyTrend = Array.isArray(report?.dailyTrend) ? report.dailyTrend : [];
+
+      const agentLabel = selectedAgent.name || (state.agent === "ALL" ? "All Agents" : el.agentSelect.options[el.agentSelect.selectedIndex]?.textContent || "Selected Agent");
+      el.heroAgent.textContent = `Agent: ${agentLabel}`;
+      el.lastRefresh.textContent = formatLocalStamp();
+      el.queryState.textContent = "Loaded";
+      syncLabels();
+
+      if (state.view === "cod") {
+        renderCodSummary(summary);
+        renderCodChart(dailyTrend);
+      } else if (state.view === "abc") {
+        renderAbcSummary(summary);
+        renderAbcChart(dailyTrend);
+      } else if (state.view === "journey") {
+        renderJourneySummary(summary);
+        renderJourneyChart(dailyTrend);
+        renderJourneyTable(report);
+      } else if (state.view === "ops") {
+        renderOpsSummary(summary);
+        renderOpsChart(dailyTrend);
+        renderOpsTable(dailyTrend);
+      }
+      if (state.view !== "cod") {
+        state.codCancelledBreakdownOpen = false;
+        syncCodCancelledBreakdownPanel();
+      }
+    }
+
+    /* Legacy Incentive Engine implementation moved to Founder Dashboard.
+    const INCENTIVE_FIELDS = [
+      "abc_slab1_max", "abc_slab2_max", "abc_slab3_max", "abc_slab4_max",
+      "abc_slab_pct_1", "abc_slab_pct_2", "abc_slab_pct_3", "abc_slab_pct_4", "abc_slab_pct_5", "abc_gst_pct",
+      "ops_ndr_rto_band2_max", "ops_ndr_rto_band3_max", "ops_ndr_rto_band4_max", "ops_ndr_rto_band5_max", "ops_ndr_rto_band6_max",
+      "ops_ndr_pool_band1", "ops_ndr_pool_band2", "ops_ndr_pool_band3", "ops_ndr_pool_band4", "ops_ndr_pool_band5", "ops_ndr_pool_band6",
+      "cod_rto_band1_max", "cod_rto_band2_max", "cod_rto_band3_max", "cod_rto_band4_max", "cod_rto_band5_max", "cod_rate_band1", "cod_rate_band2", "cod_rate_band3", "cod_rate_band4", "cod_rate_band5", "cod_rate_band6", "cod_c2p_rate",
+      "csat_band1_min", "csat_band2_min", "csat_band3_min", "csat_factor_band1", "csat_factor_band2", "csat_factor_band3", "csat_factor_band4"
+    ];
+
+    function incentiveFieldKey(key) { return `incentive-setting-${key}`; }
+    function renderIncentiveSettings(settings) {
+      const field = key => `<input type="number" step="any" id="${incentiveFieldKey(key)}" class="filter-input" value="${escapeAttr(settings?.[key] ?? "")}">`;
+      el.incentiveSettingsForm.innerHTML = `
+        <fieldset class="incentive-settings-group">
+          <legend>ABC — monthly net sales slabs</legend>
+          <span class="hint">Each agent's own delivered sales value (cancelled/RTO excluded) is converted to ex-GST sales first. There is no incentive up to ₹3.5 lakh; incentive starts on the portion above ₹3.5 lakh. The slabs below are progressive: each band is priced separately.</span>
+          <div class="incentive-rule-row"><span>No incentive up to ₹</span>${field("abc_slab1_max")}<span>→</span>${field("abc_slab_pct_1")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab2_max")}<span>→</span>${field("abc_slab_pct_2")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab3_max")}<span>→</span>${field("abc_slab_pct_3")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab4_max")}<span>→</span>${field("abc_slab_pct_4")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Above that →</span>${field("abc_slab_pct_5")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>GST to deduct from sales before slabs →</span>${field("abc_gst_pct")}<span>%</span></div>
+        </fieldset>
+        <fieldset class="incentive-settings-group">
+          <legend>OPS + NDR/RTO — company RTO% → team pool</legend>
+          <span class="hint">The company-wide RTO% for the month picks one fixed pool below; that pool is split equally among the assigned OPS + NDR/RTO agents.</span>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band2_max")}<span>% → ₹</span>${field("ops_ndr_pool_band1")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band3_max")}<span>% → ₹</span>${field("ops_ndr_pool_band2")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band4_max")}<span>% → ₹</span>${field("ops_ndr_pool_band3")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band5_max")}<span>% → ₹</span>${field("ops_ndr_pool_band4")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band6_max")}<span>% → ₹</span>${field("ops_ndr_pool_band5")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% above that → ₹</span>${field("ops_ndr_pool_band6")}<span>pool</span></div>
+        </fieldset>
+        <fieldset class="incentive-settings-group">
+          <legend>COD — RTO% → ₹ per confirmation, plus COD→Prepaid conversion</legend>
+          <span class="hint">The month's company-wide COD RTO% picks the ₹ rate paid per COD confirmation for the whole month. C2P money is paid directly to the agent who completed each conversion.</span>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band1_max")}<span>% → ₹</span>${field("cod_rate_band1")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band2_max")}<span>% → ₹</span>${field("cod_rate_band2")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band3_max")}<span>% → ₹</span>${field("cod_rate_band3")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band4_max")}<span>% → ₹</span>${field("cod_rate_band4")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band5_max")}<span>% → ₹</span>${field("cod_rate_band5")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% above that → ₹</span>${field("cod_rate_band6")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>Each COD → Prepaid conversion → ₹</span>${field("cod_c2p_rate")}</div>
+        </fieldset>
+        <fieldset class="incentive-settings-group">
+          <legend>CSAT — % of the COD money actually paid out to CS + COD</legend>
+          <span class="hint">The CS team's average CSAT applies only to the COD confirmation pool. Direct C2P payouts are paid to the completing agents regardless of this gate.</span>
+          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band1_min")}<span>→</span>${field("csat_factor_band1")}<span>% of pool paid out</span></div>
+          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band2_min")}<span>→</span>${field("csat_factor_band2")}<span>% of pool paid out</span></div>
+          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band3_min")}<span>→</span>${field("csat_factor_band3")}<span>% of pool paid out</span></div>
+          <div class="incentive-rule-row"><span>CSAT below that →</span>${field("csat_factor_band4")}<span>% of pool paid out</span></div>
+        </fieldset>
+        <label class="incentive-field">Notes<input type="text" id="incentive-setting-notes" class="filter-input" value="${escapeAttr(settings?.notes || "")}"></label>
+      `;
+    }
+
+    function incentiveMoney(value) { return `₹${formatTpMoney(value)}`; }
+    function activeIndexSet(activeIndex) {
+      if (activeIndex instanceof Set) return activeIndex;
+      if (Array.isArray(activeIndex)) return new Set(activeIndex.flat(Infinity));
+      return new Set([activeIndex]);
+    }
+    function renderMaxBandLadder(bands, activeIndex, formatBoundary, formatValue) {
+      const active = activeIndexSet(activeIndex);
+      const rows = (bands || []).map((band, i) => {
+        const label = i === 0 ? `Up to ${formatBoundary(band.max)}`
+          : band.max == null ? `Above ${formatBoundary(bands[i - 1].max)}`
+            : `${formatBoundary(bands[i - 1].max)} – ${formatBoundary(band.max)}`;
+        const renderedValue = Number(band.value) > 100 ? incentiveMoney(band.value) : formatValue(band.value);
+        return `<li class="${active.has(i) ? "is-active" : ""}"><span>${label}</span><strong>${renderedValue}</strong></li>`;
+      }).join("");
+      return `<ul class="incentive-ladder">${rows}</ul>`;
+    }
+    function renderMinBandLadder(bands, activeIndex, formatBoundary, formatValue) {
+      const active = activeIndexSet(activeIndex);
+      const rows = (bands || []).map((band, i) => {
+        const label = band.min == null ? `Below ${formatBoundary(bands[i - 1].min)}` : `${formatBoundary(band.min)} or above`;
+        return `<li class="${active.has(i) ? "is-active" : ""}"><span>${label}</span><strong>${formatValue(band.value)}</strong></li>`;
+      }).join("");
+      return `<ul class="incentive-ladder">${rows}</ul>`;
+    }
+    function incentiveCount(value) { return Number(value || 0).toLocaleString("en-IN"); }
+    function abcPoolFormula(pool) {
+      if (!pool.agentCount) return "No ABC agents assigned this month — no target to hit.";
+      const lines = (pool.agents || []).map(agent => {
+        const terms = (agent.breakdown || []).map(b => `${incentiveMoney(b.amountInBand)} × ${b.rate}%`).join(" + ");
+        return `${escapeHtml(agent.agent_name)}: ${incentiveMoney(agent.individualValue)} gross (${incentiveMoney(agent.exGstValue)} ex-GST) → ${terms || "₹0"} = <strong>${incentiveMoney(agent.share)}</strong>`;
+      }).join("<br>");
+      return `${lines}<br>Total pool = <strong>${incentiveMoney(pool.totalPool)}</strong>`;
+    }
+    function csCodPoolFormula(pool) {
+      return `(₹${pool.rate} × ${incentiveCount(pool.totalCodConfirmed)} confirmations) × ${pool.csatFactor}% CSAT factor = ${incentiveMoney(pool.confirmationPool)} confirmation pool<br>+ direct C2P payout (₹${pool.c2pRate} × ${incentiveCount(pool.c2pCount)}) = <strong>${incentiveMoney(pool.c2pGenerated)}</strong><br>Total payout pool = <strong>${incentiveMoney(pool.totalPool)}</strong>`;
+    }
+    function opsNdrPoolFormula(pool) {
+      const split = pool.agentCount
+        ? `${incentiveMoney(pool.totalPool)} / ${incentiveCount(pool.agentCount)} agents = <strong>${incentiveMoney(pool.perAgent)}</strong>/agent`
+        : "No agents assigned this month";
+      return `RTO target hit: ${escapeHtml(pool.targetLabel)} → Pool = <strong>${incentiveMoney(pool.totalPool)}</strong><br>${split}`;
+    }
+    function incentiveTeamOptions(teamCode) {
+      const teams = teamCode === "OPS_NDR"
+        ? [{ code: "DISPATCH_OPS", label: "Dispatch OPS" }, { code: "OFD_NDR_RTO", label: "OFD / NDR / RTO" }]
+        : teamCode === "CS_COD"
+          ? [{ code: "CS", label: "CS" }, { code: "COD", label: "COD" }]
+          : [{ code: "ABC", label: "ABC" }];
+      return teams.map(team => `<option value="${team.code}">${team.label}</option>`).join("");
+    }
+    function incentiveAgentOptions(pool) {
+      const assigned = new Set((pool?.agents || []).map(agent => String(agent.agent_user_id)));
+      const agents = (state.agents || []).filter(agent => !assigned.has(String(agent.id)));
+      return agents.length
+        ? `<option value="">Choose agent</option>${agents.map(agent => `<option value="${escapeAttr(agent.id)}">${escapeHtml(agent.name)}</option>`).join("")}`
+        : `<option value="">No available agents</option>`;
+    }
+    function renderIncentivePool(title, pool, metricText, ladders, formula, showAgents = true, sectionCode = "ABC") {
+      const byIndividualTarget = pool?.splitMethod === "individual-target";
+      const renderedMetricText = sectionCode === "OPS_NDR"
+        ? `Actual RTO: ${formatTpPercent(pool.actualRtoPct)} (${incentiveCount(pool.rtoOrders)} RTO / ${incentiveCount(pool.ofdOrders)} orders) · Target: ${escapeHtml(pool.targetLabel)}`
+        : metricText;
+      const displayMetricText = sectionCode === "OPS_NDR"
+        ? `Actual RTO: ${formatTpPercent(pool.actualRtoPct)} (${incentiveCount(pool.rtoOrders)} RTO / ${incentiveCount(pool.metric?.totalOrders)} orders) · Target: ${escapeHtml(pool.targetLabel)}`
+        : renderedMetricText;
+      const ladderHtml = (ladders || []).map(l => `<div style="margin-top:12px;"><div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">${escapeHtml(l.title)}</div>${l.html}</div>`).join("");
+      const formulaHtml = formula ? `<div class="incentive-formula">${formula}</div>` : "";
+      let agentsHtml = "";
+      if (showAgents) {
+        const removeButton = agent => agent.assignment_id
+          ? `<button type="button" class="btn btn-ghost" data-incentive-remove="${escapeAttr(agent.assignment_id)}">Remove</button>`
+          : "";
+        const rows = (pool?.agents || []).map(agent => byIndividualTarget
+          ? `<tr><td>${escapeHtml(agent.agent_name)}</td><td class="num">${incentiveMoney(agent.individualValue)}</td><td class="num">${agent.exGstValue ? (agent.share / agent.exGstValue * 100).toFixed(2) : "0.00"}%</td><td class="num">${incentiveMoney(agent.share)}</td><td>${removeButton(agent)}</td></tr>`
+          : sectionCode === "CS_COD"
+            ? `<tr><td>${escapeHtml(agent.agent_name)}</td><td class="num">${incentiveMoney(agent.confirmationShare)}</td><td class="num">${incentiveCount(agent.c2pCount)}</td><td class="num">${incentiveMoney(agent.c2pShare)}</td><td class="num"><strong>${incentiveMoney(agent.share)}</strong></td><td>${removeButton(agent)}</td></tr>`
+            : `<tr><td>${escapeHtml(agent.agent_name)}</td><td class="num">${incentiveMoney(agent.share)}</td><td>${removeButton(agent)}</td></tr>`
+        ).join("");
+        const table = byIndividualTarget
+          ? `<table class="report-table"><thead><tr><th>Agent</th><th class="num">Own net sales</th><th class="num">Effective rate</th><th class="num">Share</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`
+          : sectionCode === "CS_COD"
+            ? `<table class="report-table"><thead><tr><th>Agent</th><th class="num">Confirmation share</th><th class="num">C2P done</th><th class="num">C2P money</th><th class="num">Total payout</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`
+          : `<table class="report-table"><thead><tr><th>Agent</th><th class="num">Share</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`;
+        const splitStat = byIndividualTarget
+          ? `<span>Split: <strong>own sales × own slab</strong></span>`
+          : `<span>Per agent: <strong>${pool?.perAgent == null ? "--" : incentiveMoney(pool.perAgent)}</strong></span>`;
+        const teamSelector = sectionCode === "ABC" ? "" : `<select class="filter-input" data-incentive-team-select="${sectionCode}" aria-label="Team">${incentiveTeamOptions(sectionCode)}</select>`;
+        const addControl = `<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:14px;"><label class="field-group" style="gap:6px;"><span class="field-label" style="margin:0;">Add Agent</span><select class="filter-input" data-incentive-agent-select="${sectionCode}" aria-label="Add agent">${incentiveAgentOptions(pool)}</select></label>${teamSelector}<button type="button" class="btn btn-ghost" data-incentive-add="${sectionCode}">Add</button></div>`;
+        agentsHtml = `<div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;"><span>Agents: <strong>${pool?.agentCount || 0}</strong></span>${splitStat}</div>${addControl}${pool?.agentCount ? `<div class="incentive-agent-table-wrap" style="margin-top:14px;">${table}</div>` : `<div class="hint" style="margin-top:14px;display:block;">No agents assigned this month.</div>`}`;
+      }
+      return `<article class="panel"><div class="panel-head"><div><div class="panel-title">${title}</div><div class="panel-sub">${displayMetricText}</div></div><div class="incentive-pill">Pool: ${incentiveMoney(pool?.totalPool || 0)}</div></div><div class="panel-body">${formulaHtml}${ladderHtml}${agentsHtml}</div></article>`;
+    }
+
+    async function incentiveAssignAgent(monthKey, sectionCode, agentUserId, buttonEl) {
+      if (!monthKey || !agentUserId) return PremiumUX.toast("Choose an agent first.", "warning");
+      const teamSelect = buttonEl?.closest("article.panel")?.querySelector(`[data-incentive-team-select="${sectionCode}"]`);
+      const teamCode = teamSelect?.value || "ABC";
+      try {
+        PremiumUX.setButtonLoading(buttonEl, true, "Adding...");
+        const res = await apiFetch("/api/team-performance/assignments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ assignment_date: `${monthKey}-01`, agent_user_id: agentUserId, team_code: teamCode, position_index: 0, preserve_history: true })
+        });
+        const result = await res.json();
+        if (!res.ok || !result.success) throw new Error(result.error || "Failed to add agent");
+        await loadIncentiveReport();
+      } catch (err) {
+        PremiumUX.toast(err.message || "Failed to add agent", "error");
+      } finally {
+        PremiumUX.setButtonLoading(buttonEl, false);
+      }
+    }
+
+    async function incentiveRemoveAgent(assignmentId, buttonEl) {
+      if (!assignmentId) return;
+      try {
+        PremiumUX.setButtonLoading(buttonEl, true, "Removing...");
+        const res = await apiFetch(`/api/team-performance/assignments/${encodeURIComponent(assignmentId)}`, { method: "DELETE" });
+        const result = await res.json();
+        if (!res.ok || !result.success) throw new Error(result.error || "Failed to remove agent");
+        await loadIncentiveReport();
+      } catch (err) {
+        PremiumUX.toast(err.message || "Failed to remove agent", "error");
+      } finally {
+        PremiumUX.setButtonLoading(buttonEl, false);
+      }
+    }
+
+    function renderIncentiveReport(data) {
+      const months = data?.months || [];
+      el.incentiveStatus.textContent = months.length ? `${months.length} month${months.length === 1 ? "" : "s"} loaded.` : "No months found.";
+      el.incentiveMonths.innerHTML = months.map(month => `<section class="panel"><div class="panel-head"><div><div class="panel-title">${escapeHtml(month.periodMonth)}</div><div class="panel-sub">${month.isDefaultSettings ? "Using default settings — save this month to freeze the rates." : `Saved settings${month.settings?.updatedByName ? ` by ${escapeHtml(month.settings.updatedByName)}` : ""}`}</div></div></div><div class="panel-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">${renderIncentivePool("ABC", month.abc, `Each agent is judged against their own monthly target, individually`, [{ title: "Target ladder (per agent)", html: renderMaxBandLadder(month.abc.bands, (month.abc.agents || []).map(a => a.activeIndex), incentiveMoney, v => `${v}%`) }], abcPoolFormula(month.abc), true, "ABC")}${renderIncentivePool("OPS + NDR / RTO", month.opsNdr, `Overall RTO achieved: ${formatTpPercent(month.opsNdr.metric)} · Factor: ${month.opsNdr.factor}%`, [{ title: "RTO% target ladder", html: renderMaxBandLadder(month.opsNdr.bands, month.opsNdr.activeIndex, formatTpPercent, v => `${v}%`) }], opsNdrPoolFormula(month.opsNdr), true, "OPS_NDR")}${renderIncentivePool("CS + COD", month.csCod, `COD RTO achieved: ${formatTpPercent(month.csCod.metric.codRtoPct)} · CSAT achieved: ${formatTpRating(month.csCod.metric.csAvgCsat)} · COD rate: ₹${month.csCod.rate}`, [{ title: "COD RTO% target ladder", html: renderMaxBandLadder(month.csCod.codRateBands, month.csCod.rateIndex, formatTpPercent, v => `₹${v}`) }, { title: "CSAT target ladder", html: renderMinBandLadder(month.csCod.csatBands, month.csCod.csatIndex, formatTpRating, v => `${v}%`) }], csCodPoolFormula(month.csCod), true, "CS_COD")}</div></section>`).join("");
+      el.incentiveMonths.querySelectorAll("[data-incentive-add]").forEach(button => {
+        button.addEventListener("click", () => {
+          const sectionCode = button.dataset.incentiveAdd;
+          const monthKey = button.closest("section.panel")?.querySelector(".panel-title")?.textContent?.trim();
+          const select = button.closest("article.panel")?.querySelector(`[data-incentive-agent-select="${sectionCode}"]`);
+          incentiveAssignAgent(monthKey, sectionCode, select?.value || "", button);
+        });
+      });
+      el.incentiveMonths.querySelectorAll("[data-incentive-remove]").forEach(button => {
+        button.addEventListener("click", () => incentiveRemoveAgent(button.dataset.incentiveRemove, button));
+      });
+      if (months[0]?.settings) renderIncentiveSettings(months[0].settings);
+      el.heroAgent.textContent = "Agent: All Agents";
+      el.heroRange.textContent = `Range: ${months[0]?.periodMonth || "-"} to ${months[months.length - 1]?.periodMonth || "-"}`;
+      el.heroTag.textContent = "Period: Monthly";
+      el.lastRefresh.textContent = formatLocalStamp();
+      el.queryState.textContent = "Loaded";
+    }
+
+    async function loadIncentiveReport() {
+      const fromMonth = el.incentiveFromMonth.value;
+      const toMonth = el.incentiveToMonth.value;
+      if (!fromMonth || !toMonth) return PremiumUX.toast("Select both months.", "error");
+      if (fromMonth > toMonth) return PremiumUX.toast("From month must be before To month.", "error");
+      el.incentiveStatus.textContent = "Loading...";
+      try {
+        const res = await apiFetch(`/api/incentive-engine/report?from_month=${encodeURIComponent(fromMonth)}&to_month=${encodeURIComponent(toMonth)}`);
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || "Failed to load incentive report");
+        state.incentiveReport = data;
+        renderIncentiveReport(data);
+      } catch (err) { el.incentiveStatus.textContent = err.message; PremiumUX.toast(err.message, "error"); }
+    }
+
+    async function saveIncentiveSettings() {
+      const fromMonth = el.incentiveFromMonth.value;
+      const toMonth = el.incentiveToMonth.value;
+      if (!fromMonth || !toMonth) return PremiumUX.toast("Select both months first.", "error");
+      const body = { from_month: fromMonth, to_month: toMonth, notes: document.getElementById("incentive-setting-notes")?.value || "" };
+      for (const key of INCENTIVE_FIELDS) body[key] = document.getElementById(incentiveFieldKey(key))?.value;
+      try {
+        const res = await apiFetch("/api/incentive-engine/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || "Failed to save settings");
+        const count = data.months?.length || 1;
+        el.incentiveSettingsStatus.textContent = count > 1
+          ? `Saved for ${count} months (${data.months[0]} to ${data.months[count - 1]}).`
+          : "Saved.";
+        await loadIncentiveReport();
+      } catch (err) { el.incentiveSettingsStatus.textContent = err.message; PremiumUX.toast(err.message, "error"); }
+    }
+
+    */
+    async function runReport(refresh = false) {
+      if (state.view === "productivity") {
+        await tpLoadDashboard();
+        return;
+      }
+
+      if (state.range === "custom" && (!state.fromDate || !state.toDate)) {
+        PremiumUX.toast("Select both from and to dates.", "error");
+        return;
+      }
+
+      el.queryState.textContent = "Loading";
+      PremiumUX.setButtonLoading(el.applyBtn, true, "Loading...");
+      PremiumUX.setButtonLoading(el.refreshBtn, true, "Loading...");
+      try {
+        const res = await apiFetch(buildQuery(refresh));
+        const result = await res.json();
+        if (!res.ok || !result.success) throw new Error(result.error || "Failed to load report");
+        state.report = result.report || {};
+        renderReport(state.report);
+      } catch (err) {
+        el.queryState.textContent = "Error";
+        PremiumUX.toast(err.message || "Failed to load report", "error");
+        if (state.view === "cod") {
+          el.codChartSvg.innerHTML = "";
+          hideTooltip(el.codChartTooltip);
+          el.codChartEmpty.classList.remove("is-hidden");
+          el.codChartFrame.classList.add("is-hidden");
+          el.codChartEmpty.textContent = err.message || "Failed to load report";
+          state.codCancelledBreakdownOpen = false;
+          syncCodCancelledBreakdownPanel();
+        } else if (state.view === "abc") {
+          el.abcChartSvg.innerHTML = "";
+          hideTooltip(el.abcChartTooltip);
+          el.abcChartEmpty.classList.remove("is-hidden");
+          el.abcChartFrame.classList.add("is-hidden");
+          el.abcChartEmpty.textContent = err.message || "Failed to load report";
+        } else if (state.view === "journey") {
+          el.journeyChartSvg.innerHTML = "";
+          hideTooltip(el.journeyChartTooltip);
+          el.journeyChartEmpty.classList.remove("is-hidden");
+          el.journeyChartFrame.classList.add("is-hidden");
+          el.journeyChartEmpty.textContent = err.message || "Failed to load report";
+          el.journeyTableBody.innerHTML = `<tr><td colspan="8" style="color: var(--muted);">${err.message || "Failed to load report"}</td></tr>`;
+          el.journeyRowsNote.textContent = err.message || "Failed to load report";
+        } else {
+          el.opsChartSvg.innerHTML = "";
+          hideTooltip(el.opsChartTooltip);
+          el.opsChartEmpty.classList.remove("is-hidden");
+          el.opsChartFrame.classList.add("is-hidden");
+          el.opsChartEmpty.textContent = err.message || "Failed to load report";
+          el.opsTableBody.innerHTML = `<tr><td colspan="8" style="color: var(--muted);">${err.message || "Failed to load report"}</td></tr>`;
+        }
+      } finally {
+        PremiumUX.setButtonLoading(el.applyBtn, false);
+        PremiumUX.setButtonLoading(el.refreshBtn, false);
+      }
+    }
+
+    function resetFilters() {
+      state.agent = "ALL";
+      el.agentSelect.value = "ALL";
+      const today = getIstDateKey();
+      state.fromDate = today;
+      state.toDate = today;
+      el.fromDateInput.value = today;
+      el.toDateInput.value = today;
+      setRange("today");
+    }
+
+    el.rangeButtons.addEventListener("click", event => {
+      const button = event.target.closest("button[data-range]");
+      if (!button) return;
+      setRange(button.dataset.range);
+    });
+
+    el.agentSelect.addEventListener("change", () => {
+      state.agent = el.agentSelect.value || "ALL";
+      syncLabels();
+      runReport(false);
+    });
+
+    el.fromDateInput.addEventListener("change", () => {
+      state.fromDate = el.fromDateInput.value;
+      if (state.range === "custom") syncLabels();
+    });
+    el.toDateInput.addEventListener("change", () => {
+      state.toDate = el.toDateInput.value;
+      if (state.range === "custom") syncLabels();
+    });
+
+    el.applyBtn.addEventListener("click", () => runReport(false));
+    el.refreshBtn.addEventListener("click", () => runReport(true));
+    el.incentiveLoadBtn?.addEventListener("click", () => loadIncentiveReport());
+    el.incentiveRefreshBtn?.addEventListener("click", () => loadIncentiveReport());
+    el.incentiveSaveBtn?.addEventListener("click", () => saveIncentiveSettings());
+    el.resetBtn.addEventListener("click", async () => {
+      resetFilters();
+      await runReport(true);
+    });
+    el.codCancelledBreakdownToggle.addEventListener("click", () => {
+      if (state.view !== "cod") return;
+      state.codCancelledBreakdownOpen = !state.codCancelledBreakdownOpen;
+      syncCodCancelledBreakdownPanel();
+    });
+    el.codCancelledBreakdownToggle.addEventListener("keydown", event => {
+      if (state.view !== "cod") return;
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      state.codCancelledBreakdownOpen = !state.codCancelledBreakdownOpen;
+      syncCodCancelledBreakdownPanel();
+    });
+
+    PremiumUX.initLogout();
+
+    window.addEventListener("afterprint", () => {
+      document.body.classList.remove("print-productivity");
+      if (el.tpPrintReport) el.tpPrintReport.innerHTML = "";
+    });
+
+    (async function init() {
+      try {
+        let me = null;
+        try {
+          const meRes = await apiFetch("/api/auth/me");
+          me = await meRes.json();
+          if (me?.success && me.user) PremiumUX.applyNavAccess(me.user);
+        } catch (_) { /* apiFetch handles auth redirects */ }
+
+        const viewAccess = { cod: me?.user?.codReportAccess, abc: me?.user?.abcReportAccess, ops: me?.user?.opsReportAccess, journey: me?.user?.ofdNdrRtoReportAccess, productivity: me?.user?.teamPerformanceAccess };
+        const classes = { cod: "tp-cod-report-only", abc: "tp-abc-report-only", ops: "tp-ops-report-only", journey: "tp-ofd-ndr-rto-report-only", productivity: "tp-team-performance-only" };
+        Object.entries(viewAccess).forEach(([view, allowed]) => { if (allowed) document.querySelectorAll(`.${classes[view]}`).forEach(node => node.classList.remove(classes[view])); });
+        if (!Object.values(viewAccess).some(Boolean)) {
+          document.querySelectorAll("[data-report-link]").forEach(link => link.style.display = "none");
+          [el.codView, el.abcView, el.opsView, el.journeyView, el.productivityView].forEach(view => view?.classList.add("is-hidden"));
+          el.filtersPanel?.classList.add("is-hidden");
+          el.queryState.textContent = "No report access is enabled for this account.";
+          return;
+        }
+        if (!viewAccess[state.view]) state.view = Object.keys(viewAccess).find(view => viewAccess[view]) || null;
+         initTpDatePickers();
+        bindTpControls();
+        setActiveView(state.view);
+        const today = getIstDateKey();
+        state.fromDate = today;
+        state.toDate = today;
+        el.fromDateInput.value = today;
+        el.toDateInput.value = today;
+        setRange("today");
+        const currentMonth = getIstDateKey().slice(0, 7);
+        if (state.view === "productivity") {
+          await tpLoadDashboard();
+          syncLabels();
+        } else {
+          await loadAgents();
+          syncLabels();
+          await runReport(false);
+        }
+      } catch (err) {
+        el.queryState.textContent = "Error";
+        PremiumUX.toast(err.message || "Failed to initialize report", "error");
+      }
+    })();
+  </script>
+</body>
+</html>
+
+
+

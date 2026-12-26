@@ -1,0 +1,3 @@
+# 13 NOTIFICATIONS
+
+Remove Creator-specific notification UI, styles, timers, badge state, requests, count-only API, service exports, fixtures and tests for retired behavior. Trace setFounderApprovalNotification, refreshFounderApprovalNotification, getFounderApprovalCount and founder-approval-count. Check shared navigation for Creator consumers before deleting references. Preserve unrelated GlaTask notifications. Keep actionable pending requests and passive deadline or inactive-owner text. Derive section counts from query results only if D12 permits. No unread state, delivery service, reminders, escalation, email or WhatsApp.
